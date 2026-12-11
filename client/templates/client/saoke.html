@@ -1,0 +1,131 @@
+{% extends 'client/base_client.html' %}
+{% load humanize %} {% block content %}
+<div class="container py-5">
+    <div class="text-center mb-5">
+        <h1 class="fw-bold text-primary mb-3">SAO KÊ MINH BẠCH - BLOCKCHAIN</h1>
+        <p class="text-muted mx-auto" style="max-width: 700px;">
+            Mọi khoản đóng góp đều được ghi nhận vĩnh viễn trên mạng lưới Blockchain Sepolia. 
+            Dữ liệu được niêm phong, không ai có thể sửa đổi hoặc xóa bỏ, đảm bảo tính công bằng tuyệt đối.
+        </p>
+        
+        <div class="row justify-content-center g-4 mt-2">
+            <div class="col-md-3">
+                <div class="card-charity p-3 border-start border-4 border-primary">
+                    <span class="small text-muted d-block mb-1 text-uppercase fw-bold">💰 Tổng ủng hộ</span>
+                    <span class="h4 text-primary fw-800 mb-0">{{ total_system_amount|intcomma }} đ</span>
+                </div>
+            </div>
+            {% if total_gas_vnd %}
+            <div class="col-md-3">
+                <div class="card-charity p-3 border-start border-4 border-warning">
+                    <span class="small text-muted d-block mb-1 text-uppercase fw-bold">⛽ Phí Gas Blockchain</span>
+                    <span class="h4 text-warning fw-800 mb-0">-{{ total_gas_vnd|intcomma }} đ</span>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card-charity p-3 border-start border-4 border-success">
+                    <span class="small text-muted d-block mb-1 text-uppercase fw-bold">💎 Thực nhận giải ngân</span>
+                    <span class="h4 text-success fw-800 mb-0">{{ total_net_amount|intcomma }} đ</span>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card-charity shadow-md overflow-hidden">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="bg-primary text-white">
+                        <tr>
+                            <th class="py-3 ps-4 fw-600">Thời gian</th>
+                            <th class="py-3 fw-600">Người ủng hộ</th>
+                            <th class="py-3 fw-600">Số tiền</th>
+                            <th class="py-3 fw-600">Chiến dịch</th>
+                            <th class="py-3 fw-600">Lời nhắn</th>
+                            <th class="py-3 text-center fw-600">Chứng thực Blockchain (Proof)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in donations %}
+                        <tr>
+                            <td class="ps-4 text-muted small">
+                                <div class="fw-bold text-dark">{{ item.created_at|date:"H:i" }}</div>
+                                {{ item.created_at|date:"d/m/Y" }}
+                            </td>
+
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="bg-primary-100 rounded-circle d-flex justify-content-center align-items-center me-2 fw-bold text-primary" 
+                                         style="width: 38px; height: 38px; font-size: 14px; background-color: var(--primary-100);">
+                                        {{ item.donor_name|slice:":1"|upper }}
+                                    </div>
+                                    <div>
+                                        <span class="fw-bold text-dark d-block">
+                                            {% if item.is_anonymous %}Mạnh thường quân{% else %}{{ item.donor_name }}{% endif %}
+                                        </span>
+                                    </div>
+                                </div>
+                            </td>
+
+                            <td>
+                                <div class="fw-bold text-success">+{{ item.amount|intcomma }} đ</div>
+                                {% if item.gas_fee_vnd %}
+                                <div class="text-xs text-warning" title="Phí gas blockchain đã trừ">
+                                    <i class="fas fa-gas-pump me-1"></i> -{{ item.gas_fee_vnd|intcomma }} đ
+                                </div>
+                                <div class="text-xs text-muted fw-bold">
+                                    <i class="fas fa-arrow-right me-1"></i> {{ item.net_amount|intcomma }} đ
+                                </div>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                <a href="{% url 'client:chitiet_chiendich' item.campaign.id %}" class="text-decoration-none text-primary small fw-bold hover-primary">
+                                    {{ item.campaign.title|truncatechars:35 }}
+                                </a>
+                            </td>
+
+                            <td class="small fst-italic text-muted">
+                                <span title="{{ item.message }}">"{{ item.message|default:"Không có lời nhắn"|truncatechars:40 }}"</span>
+                            </td>
+
+                            <td class="text-center">
+                                {% if item.eth_tx_hash %}
+                                    <a href="https://sepolia.etherscan.io/tx/{{ item.eth_tx_hash }}" target="_blank" class="text-decoration-none">
+                                        <div class="badge bg-success-subtle border border-success px-3 py-2 rounded-pill d-inline-flex align-items-center gap-2 shadow-sm hover-up">
+                                            <i class="fas fa-shield-halved"></i>
+                                            <span>Đã xác thực</span>
+                                            <i class="fas fa-arrow-up-right-from-square ms-1" style="font-size: 10px;"></i>
+                                        </div>
+                                    </a>
+                                {% else %}
+                                    <span class="badge bg-light text-muted border px-3 py-2 rounded-pill">
+                                        <i class="fas fa-hourglass-half me-1"></i> Đang đồng bộ...
+                                    </span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-muted">
+                                <i class="fas fa-inbox fa-3x d-block mb-3 opacity-20"></i>
+                                <p class="mb-0">Chưa có giao dịch nào được ghi nhận.</p>
+                                <small>Hãy là người đầu tiên ủng hộ các chiến dịch của chúng tôi!</small>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .hover-up:hover { transform: translateY(-2px); transition: 0.2s; box-shadow: var(--shadow-md); }
+    .opacity-20 { opacity: 0.2; }
+    .fw-800 { font-weight: 800; }
+    .fw-600 { font-weight: 600; }
+</style>
+{% endblock %}

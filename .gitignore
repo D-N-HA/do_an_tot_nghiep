@@ -1,0 +1,16 @@
+# Bảo mật & Database cục bộ
+.env
+db.sqlite3
+
+# Môi trường ảo, thư viện & Cache
+venv/
+env/
+__pycache__/
+*.pyc
+node_modules/
+
+# File cấu hình VS Code
+.vscode/
+
+# Các file nháp / ghi chú cá nhân
+temp.js

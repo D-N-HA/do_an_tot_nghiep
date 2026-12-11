@@ -1,0 +1,94 @@
+{% extends 'client/base_client.html' %}
+{% load static %}
+{% load humanize %}
+
+{% block title %}Cảm ơn tấm lòng vàng - Thiện Nguyện{% endblock %}
+
+{% block extra_css %}
+<style>
+    .card-receipt { border: none; border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); overflow: hidden; background: var(--white); }
+    .receipt-header { background: linear-gradient(135deg, var(--primary-800) 0%, var(--primary-700) 100%); color: var(--white); padding: 48px 24px; text-align: center; position: relative; }
+    .receipt-header::after {
+        content: ""; position: absolute; bottom: -10px; left: 0; width: 100%; height: 20px;
+        background: radial-gradient(circle, transparent 10px, var(--white) 11px); background-size: 20px 20px;
+    }
+    .hash-box { background: var(--neutral-100); border: 1.5px dashed var(--primary-100); padding: 16px; border-radius: var(--radius-md); font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; word-break: break-all; color: var(--primary-700); }
+    .label-hash { font-size: 10px; text-transform: uppercase; letter-spacing: 1.2px; font-weight: 800; color: var(--neutral-500); margin-bottom: 6px; display: block; }
+    .bounce-in { animation: bounceIn 0.8s cubic-bezier(0.68, -0.55, 0.265, 1.55); }
+    @keyframes bounceIn { from { opacity: 0; transform: scale(0.3); } to { opacity: 1; transform: scale(1); } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-7 col-lg-6">
+            <div class="card card-receipt">
+                <div class="receipt-header">
+                    <div class="mb-3 bounce-in">
+                        <i class="fas fa-circle-check fa-5x text-white shadow-sm rounded-circle"></i>
+                    </div>
+                    <h2 class="fw-800 mb-1">Cảm ơn bạn!</h2>
+                    <p class="opacity-75 m-0 small fw-600">Tấm lòng của bạn đã được ghi nhận vào hệ thống.</p>
+                </div>
+
+                <div class="card-body p-4 p-md-5 pt-5">
+                    <div class="row mb-3 align-items-center">
+                        <div class="col-5 text-muted small fw-bold text-uppercase">Người ủng hộ:</div>
+                        <div class="col-7 fw-800 text-end text-dark">{{ donation.donor_name|default:"Nhà hảo tâm ẩn danh" }}</div>
+                    </div>
+                    <div class="row mb-3 align-items-center">
+                        <div class="col-5 text-muted small fw-bold text-uppercase">Chiến dịch:</div>
+                        <div class="col-7 fw-800 text-end text-primary small">{{ donation.campaign.title|truncatechars:45 }}</div>
+                    </div>
+                    <div class="row mb-3 align-items-center">
+                        <div class="col-5 text-muted small fw-bold text-uppercase">Số tiền:</div>
+                        <div class="col-7 fw-800 text-end text-accent-600 fs-4" style="color: var(--accent-600);">{{ donation.amount|intcomma }} đ</div>
+                    </div>
+                    <div class="row mb-4">
+                        <div class="col-5 text-muted small fw-bold text-uppercase">Thời gian:</div>
+                        <div class="col-7 text-end small text-neutral-500">{{ donation.created_at|date:"d/m/Y H:i" }}</div>
+                    </div>
+
+                    <div class="bg-primary-50 p-4 radius-lg border border-primary-100">
+                        <div class="d-flex align-items-center mb-3">
+                            <i class="fas fa-link text-success me-2"></i>
+                            <strong class="small text-uppercase fw-800 text-primary">Chứng thực Blockchain</strong>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="label-hash">Mã Hash Hiện tại (Seal)</label>
+                            <div class="hash-box">{{ donation.hash }}</div>
+                        </div>
+                        
+                        <div>
+                            <label class="label-hash">Mã Hash Liên kết (Chain)</label>
+                            <div class="hash-box" style="opacity: 0.7; font-size: 0.75rem;">{{ donation.previous_hash }}</div>
+                        </div>
+                        
+                        <div class="text-center mt-3 pt-2 border-top border-primary-200">
+                            <small class="text-success fw-bold" style="font-size: 11px;">
+                                <i class="fas fa-shield-halved me-1"></i> Dữ liệu giao dịch này đã được niêm phong vĩnh viễn.
+                            </small>
+                        </div>
+                    </div>
+
+                    <div class="d-grid gap-3 mt-5">
+                        <a href="{% url 'client:trangchu' %}" class="btn btn-primary py-3 fw-800 radius-pill shadow-btn">
+                            <i class="fas fa-house me-2"></i> VỀ TRANG CHỦ
+                        </a>
+                        <button class="btn btn-light border py-2 small fw-600 radius-pill">
+                            <i class="fas fa-share-nodes me-2"></i> Chia sẻ đóng góp
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .fw-800 { font-weight: 800; }
+    .fw-600 { font-weight: 600; }
+</style>
+{% endblock %}

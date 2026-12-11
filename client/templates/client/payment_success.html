@@ -1,0 +1,424 @@
+{% extends 'client/base_client.html' %}
+{% load static %}
+{% load humanize %}
+
+{% block title %}Thanh toán thành công - Quỹ Nhân Ái{% endblock %}
+
+{% block extra_css %}
+<style>
+    .card-receipt { border: none; border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); overflow: hidden; background: var(--white); }
+    .receipt-header { background: linear-gradient(135deg, var(--success-600) 0%, var(--primary-500) 100%); color: var(--white); padding: 48px 24px; text-align: center; position: relative; }
+    .receipt-header::after {
+        content: ""; position: absolute; bottom: -10px; left: 0; width: 100%; height: 20px;
+        background: radial-gradient(circle, transparent 10px, var(--white) 11px); background-size: 20px 20px;
+    }
+    .hash-box { background: var(--neutral-100); border: 1.5px dashed var(--primary-100); padding: 12px; border-radius: var(--radius-md); font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; word-break: break-all; color: var(--primary-700); }
+    .label-hash { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; font-weight: 800; color: var(--neutral-500); }
+    .badge-provider { background: var(--primary-800); color: var(--white); font-size: 11px; padding: 6px 14px; border-radius: var(--radius-full); font-weight: 700; box-shadow: var(--shadow-sm); }
+
+    /* Blockchain status card */
+    .bc-card { border-radius: var(--radius-lg); padding: 24px; margin-bottom: 16px; border: 1.5px solid var(--primary-100); transition: all 0.4s; }
+    .bc-card.processing { background: linear-gradient(135deg, var(--primary-100), var(--primary-50)); border-color: var(--primary-600); }
+    .bc-card.confirmed { background: linear-gradient(135deg, var(--success-100), var(--success-100)); border-color: var(--success-600); box-shadow: 0 0 20px rgba(22, 163, 74, 0.1); }
+    .bc-card.failed { background: linear-gradient(135deg, var(--danger-100), var(--danger-100)); border-color: var(--danger-600); }
+
+    .tx-row { padding: 16px 0; border-bottom: 1px solid rgba(15, 32, 68, 0.08); }
+    .tx-row:last-child { border-bottom: none; }
+    .tx-icon { width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; margin-right: 14px; color: var(--white); flex-shrink: 0; }
+    .tx-icon.waiting { background: var(--neutral-300); }
+    .tx-icon.pending { background: var(--primary-600); animation: pulse-primary 2s infinite; }
+    .tx-icon.done { background: var(--success-600); box-shadow: 0 0 10px rgba(22, 163, 74, 0.3); }
+    .tx-icon.error { background: var(--danger-600); }
+
+    @keyframes pulse-primary { 0% { box-shadow: 0 0 0 0 rgba(59, 106, 199, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(59, 106, 199, 0); } 100% { box-shadow: 0 0 0 0 rgba(59, 106, 199, 0); } }
+
+    .spinner-dot { display: inline-block; width: 6px; height: 6px; background: var(--primary-600); border-radius: 50%; margin: 0 2px; animation: bounce 1.4s infinite ease-in-out both; }
+    .spinner-dot:nth-child(1) { animation-delay: -0.32s; }
+    .spinner-dot:nth-child(2) { animation-delay: -0.16s; }
+    @keyframes bounce { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+
+    .tx-status-badge { font-size: 11px; font-weight: 800; padding: 4px 12px; border-radius: var(--radius-full); text-transform: uppercase; letter-spacing: 0.5px; }
+    .tx-status-badge.waiting { background: var(--neutral-200); color: var(--neutral-600); }
+    .tx-status-badge.pending { background: var(--primary-200); color: var(--primary-800); }
+    .tx-status-badge.done { background: var(--success-100); color: var(--success-600); }
+    .tx-status-badge.error { background: var(--danger-100); color: var(--danger-600); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-7">
+            <div class="card card-receipt">
+                <div class="receipt-header">
+                    <div class="mb-3">
+                        <i class="fas fa-check-circle fa-4x text-white"></i>
+                    </div>
+                    <h4 class="fw-bold mb-1">Ủng hộ thành công!</h4>
+                    <p class="opacity-75 m-0 small">
+                        {% if show_blockchain_status %}
+                        Cảm ơn bạn đã đóng góp. Giao dịch đang được ghi lên blockchain để minh bạch.
+                        {% else %}
+                        Cảm ơn bạn đã đóng góp. Hệ thống đang chờ xác nhận cuối cùng từ PayOS webhook.
+                        {% endif %}
+                    </p>
+                </div>
+
+                <div class="card-body p-4 pt-5">
+                    <div class="text-center mb-4">
+                        <span class="badge-provider">
+                            <i class="fas fa-credit-card me-1"></i> Đã tạo thanh toán qua {{ payment_provider|default:"PayOS" }}
+                        </span>
+                    </div>
+
+                    <div class="row mb-2">
+                        <div class="col-5 text-muted small">Người ủng hộ:</div>
+                        <div class="col-7 fw-bold text-end">{{ donation.donor_name|default:"Nhà hảo tâm ẩn danh" }}</div>
+                    </div>
+                    <div class="row mb-2">
+                        <div class="col-5 text-muted small">Chiến dịch:</div>
+                        <div class="col-7 fw-bold text-end text-primary">{{ donation.campaign.title|truncatechars:32 }}</div>
+                    </div>
+                    <div class="row mb-2">
+                        <div class="col-5 text-muted small">Số tiền:</div>
+                        <div class="col-7 fw-bold text-end text-danger fs-5">{{ donation.amount|intcomma }} đ</div>
+                    </div>
+                    <div class="row mb-4">
+                        <div class="col-5 text-muted small">Thời gian:</div>
+                        <div class="col-7 text-end small">{{ donation.created_at|date:"d/m/Y H:i" }}</div>
+                    </div>
+                    {% if payos_order_code %}
+                    <div class="row mb-4">
+                        <div class="col-5 text-muted small">Mã đơn PayOS:</div>
+                        <div class="col-7 text-end small fw-bold">{{ payos_order_code }}</div>
+                    </div>
+                    {% endif %}
+                    {% if message %}
+                    <div class="alert alert-info small">
+                        <i class="fas fa-info-circle me-2"></i>{{ message }}
+                    </div>
+                    {% endif %}
+
+                    {% if show_blockchain_status %}
+                    <!-- BLOCKCHAIN STATUS CARD -->
+                    <div id="bcCard" class="bc-card processing">
+                        <div class="d-flex align-items-center mb-3">
+                            <i id="bcIcon" class="fas fa-spinner fa-spin text-primary me-2 fs-5"></i>
+                            <strong id="bcTitle" class="small text-uppercase">Đang ghi giao dịch lên blockchain...</strong>
+                        </div>
+
+                        <div class="small text-muted mb-3">
+                            Hệ thống đang tự động ghi 2 giao dịch lên blockchain Sepolia để đảm bảo minh bạch.
+                            <strong>Bạn không cần làm gì thêm.</strong>
+                        </div>
+
+                        <!-- GIAO DỊCH A -->
+                        <div class="tx-row" id="txRowA">
+                            <div class="d-flex align-items-start">
+                                <div class="tx-icon waiting" id="txIconA">
+                                    <i class="fas fa-file-invoice"></i>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <strong class="small">Giao dịch A: Ghi sao kê ngân hàng</strong>
+                                        <span class="tx-status-badge waiting" id="txBadgeA">Chờ...</span>
+                                    </div>
+                                    <div class="small text-muted mb-2" id="txDescA">
+                                        Lưu thông tin VNPay lên blockchain (minh bạch không thể sửa)
+                                    </div>
+                                    <div id="txHashBoxA" style="display: none;">
+                                        <div class="label-hash mb-1">Tx hash A</div>
+                                        <div class="hash-box">
+                                            <a id="txHashLinkA" href="#" target="_blank" rel="noopener">
+                                                <i class="fas fa-external-link-alt me-1"></i>
+                                                <span id="txHashTextA"></span>
+                                            </a>
+                                        </div>
+                                        <div class="small text-muted mt-1" id="txGasA"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- GIAO DỊCH B -->
+                        <div class="tx-row" id="txRowB">
+                            <div class="d-flex align-items-start">
+                                <div class="tx-icon waiting" id="txIconB">
+                                    <i class="fab fa-ethereum"></i>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <strong class="small">Giao dịch B: Admin tự động nạp ETH</strong>
+                                        <span class="tx-status-badge waiting" id="txBadgeB">Chờ...</span>
+                                    </div>
+                                    <div class="small text-muted mb-2" id="txDescB">
+                                        Admin gửi ETH tương ứng vào smart contract của chiến dịch
+                                    </div>
+                                    <div id="txHashBoxB" style="display: none;">
+                                        <div class="label-hash mb-1">Tx hash B</div>
+                                        <div class="hash-box">
+                                            <a id="txHashLinkB" href="#" target="_blank" rel="noopener">
+                                                <i class="fas fa-external-link-alt me-1"></i>
+                                                <span id="txHashTextB"></span>
+                                            </a>
+                                        </div>
+                                        <div class="small text-muted mt-1" id="txGasB"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- TỔNG PHÍ GAS -->
+                        <div id="gasSummary" class="mt-3 p-2 small" style="display: none; background: rgba(255,255,255,0.6); border-radius: 6px;">
+                            <div class="d-flex justify-content-between">
+                                <span class="text-muted">Tổng phí gas admin đã chi:</span>
+                                <strong id="totalGasVnd">—</strong>
+                            </div>
+                            <div class="text-muted" style="font-size: 0.75rem;">
+                                Phí gas này sẽ được trừ tự động khi chiến dịch giải ngân (minh bạch trên blockchain).
+                            </div>
+                        </div>
+
+                        <div id="bcHint" class="small text-muted mt-3 fst-italic">
+                            <span class="spinner-dot"></span><span class="spinner-dot"></span><span class="spinner-dot"></span>
+                            Giao dịch blockchain có thể mất vài phút tùy mạng Sepolia. Bạn có thể đóng trang, chúng tôi vẫn xử lý ngầm.
+                        </div>
+
+                        <div id="bcErrorBox" class="mt-3 small text-danger" style="display: none;"></div>
+
+                        <div id="bcRetryBox" class="mt-3" style="display: none;">
+                            <button id="btnRetryBlockchain" class="btn btn-outline-primary btn-sm w-100">
+                                <i class="fas fa-redo me-1"></i> Thử lại blockchain
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- NÚT TẢI CHỨNG NHẬN (Hiện khi đã confirm blockchain) -->
+                    <div id="certificateBox" class="mt-4" style="display: none;">
+                        <a href="{% url 'client:export_donation_pdf' donation.id %}" class="btn btn-success w-100 py-3 fw-800 shadow-sm radius-pill">
+                            <i class="fas fa-file-pdf me-2"></i> TẢI CHỨNG NHẬN QUYÊN GÓP (PDF)
+                        </a>
+                        <p class="text-center text-muted small mt-2">
+                            <i class="fas fa-info-circle me-1"></i> File PDF này có giá trị xác nhận ủng hộ để quyết toán thuế.
+                        </p>
+                    </div>
+                    {% else %}
+                    <div class="bg-light rounded-4 p-4 small text-muted">
+                        <div class="d-flex align-items-center mb-2">
+                            <i class="fas fa-clock text-primary me-2"></i>
+                            <strong class="text-dark">Trạng thái hiện tại: {{ payment_status|default:"PENDING" }}</strong>
+                        </div>
+                        Nếu bạn vừa hoàn tất chuyển khoản/quét mã, PayOS sẽ gửi webhook xác nhận về hệ thống.
+                        Chúng tôi chỉ ghi nhận thanh toán thành công khi webhook hợp lệ được xác minh bằng checksum.
+                    </div>
+                    {% endif %}
+
+
+                    <div class="d-grid gap-2 mt-4">
+                        <a href="/" class="btn btn-outline-primary fw-bold">
+                            <i class="fas fa-home me-2"></i> Về trang chủ
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if show_blockchain_status %}
+<script>
+    const donationId = "{{ donation.id }}";
+    const statusUrl = "{% url 'client:api_donation_blockchain_status' donation.id %}";
+    const retryUrl = "{% url 'client:api_retry_donation_blockchain' donation.id %}";
+    const ETHERSCAN_BASE = "https://sepolia.etherscan.io/tx/";
+
+    let pollingInterval = null;
+    let pollingAttempts = 0;
+    const MAX_POLLING_ATTEMPTS = 240;  // ~20 minutes at 5s interval
+
+    const bcCard = document.getElementById('bcCard');
+    const bcIcon = document.getElementById('bcIcon');
+    const bcTitle = document.getElementById('bcTitle');
+    const bcHint = document.getElementById('bcHint');
+    const errorBox = document.getElementById('bcErrorBox');
+    const retryBox = document.getElementById('bcRetryBox');
+    const gasSummary = document.getElementById('gasSummary');
+    const totalGasVndEl = document.getElementById('totalGasVnd');
+
+    function fmt(n) { return (Number(n) || 0).toLocaleString('vi-VN'); }
+
+    function setTxState(which, state, iconCls, badgeText, desc, gasVnd) {
+        const iconEl = document.getElementById('txIcon' + which);
+        const badgeEl = document.getElementById('txBadge' + which);
+        const descEl = document.getElementById('txDesc' + which);
+        const gasEl = document.getElementById('txGas' + which);
+
+        iconEl.className = 'tx-icon ' + state;
+        iconEl.innerHTML = '<i class="fas ' + iconCls + '"></i>';
+        badgeEl.className = 'tx-status-badge ' + state;
+        badgeEl.textContent = badgeText;
+        if (desc) descEl.textContent = desc;
+        if (gasEl) {
+            if (gasVnd && gasVnd > 0) {
+                gasEl.innerHTML = '<i class="fas fa-gas-pump me-1"></i>Phí gas: <strong>' + fmt(gasVnd) + 'đ</strong>';
+            } else {
+                gasEl.textContent = '';
+            }
+        }
+    }
+
+    function showTxHash(which, hash) {
+        if (!hash) return;
+        const box = document.getElementById('txHashBox' + which);
+        const link = document.getElementById('txHashLink' + which);
+        const text = document.getElementById('txHashText' + which);
+        link.href = ETHERSCAN_BASE + hash;
+        text.textContent = hash;
+        box.style.display = 'block';
+    }
+
+    function updateUI(data) {
+        const status = data.blockchain_status;
+
+        // Show tx hashes as soon as they're available (even while pending)
+        if (data.bank_record_tx_hash) showTxHash('A', data.bank_record_tx_hash);
+        if (data.donate_onbehalf_tx_hash) showTxHash('B', data.donate_onbehalf_tx_hash);
+
+        bcCard.classList.remove('processing', 'confirmed', 'failed');
+
+        if (status === 'pending') {
+            bcCard.classList.add('processing');
+            bcIcon.className = 'fas fa-spinner fa-spin text-primary me-2 fs-5';
+            bcTitle.textContent = 'Đang chờ xử lý...';
+            setTxState('A', 'waiting', 'fa-hourglass-half', 'Chờ...', null, 0);
+            setTxState('B', 'waiting', 'fa-hourglass-half', 'Chờ...', null, 0);
+        } else if (status === 'processing') {
+            bcCard.classList.add('processing');
+            bcIcon.className = 'fas fa-spinner fa-spin text-primary me-2 fs-5';
+            bcTitle.textContent = 'Đang ghi blockchain...';
+
+            // A state
+            if (data.bank_record_tx_hash) {
+                if (data.bank_record_gas_vnd > 0) {
+                    setTxState('A', 'done', 'fa-check', 'Đã xong', '✓ Đã ghi sao kê NH lên blockchain', data.bank_record_gas_vnd);
+                } else {
+                    setTxState('A', 'pending', 'fa-spinner fa-spin', 'Đang mine...', 'Đang đợi mạng Sepolia xác nhận...', 0);
+                }
+            } else {
+                setTxState('A', 'pending', 'fa-spinner fa-spin', 'Đang gửi...', null, 0);
+            }
+
+            // B state
+            if (data.donate_onbehalf_tx_hash) {
+                if (data.donate_onbehalf_gas_vnd > 0) {
+                    setTxState('B', 'done', 'fa-check', 'Đã xong', '✓ Admin đã nạp ETH vào contract', data.donate_onbehalf_gas_vnd);
+                } else {
+                    setTxState('B', 'pending', 'fa-spinner fa-spin', 'Đang mine...', 'ETH đã broadcast, đợi Sepolia xác nhận...', 0);
+                }
+            } else {
+                setTxState('B', 'waiting', 'fa-hourglass-half', 'Chờ...', 'Sẽ nạp ETH sau khi A được broadcast', 0);
+            }
+        } else if (status === 'confirmed') {
+            bcCard.classList.add('confirmed');
+            bcIcon.className = 'fas fa-check-circle text-success me-2 fs-5';
+            bcTitle.textContent = '✓ Đã ghi blockchain thành công';
+            setTxState('A', 'done', 'fa-check', 'Đã xong', '✓ Đã ghi sao kê NH lên blockchain', data.bank_record_gas_vnd);
+            setTxState('B', 'done', 'fa-check', 'Đã xong', '✓ Admin đã nạp ETH vào contract', data.donate_onbehalf_gas_vnd);
+            bcHint.style.display = 'none';
+            errorBox.style.display = 'none';
+            retryBox.style.display = 'none';
+
+            if (data.total_admin_gas_vnd > 0) {
+                gasSummary.style.display = 'block';
+                totalGasVndEl.textContent = fmt(data.total_admin_gas_vnd) + 'đ';
+            }
+
+            // HIỆN NÚT TẢI CHỨNG NHẬN
+            const certBox = document.getElementById('certificateBox');
+            if (certBox) certBox.style.display = 'block';
+
+            stopPolling();
+        } else if (status === 'failed') {
+            bcCard.classList.add('failed');
+            bcIcon.className = 'fas fa-exclamation-triangle text-danger me-2 fs-5';
+            bcTitle.textContent = 'Blockchain thất bại';
+
+            // Keep A state if A succeeded
+            if (data.bank_record_tx_hash && data.bank_record_gas_vnd > 0) {
+                setTxState('A', 'done', 'fa-check', 'Đã xong', '✓ Đã ghi sao kê NH', data.bank_record_gas_vnd);
+            } else if (data.bank_record_tx_hash) {
+                setTxState('A', 'error', 'fa-times', 'Lỗi', 'Chưa confirm được', 0);
+            } else {
+                setTxState('A', 'error', 'fa-times', 'Lỗi', 'Không gửi được', 0);
+            }
+
+            // B state
+            if (data.donate_onbehalf_tx_hash && data.donate_onbehalf_gas_vnd > 0) {
+                setTxState('B', 'done', 'fa-check', 'Đã xong', '✓ Admin đã nạp ETH', data.donate_onbehalf_gas_vnd);
+            } else if (data.donate_onbehalf_tx_hash) {
+                setTxState('B', 'error', 'fa-times', 'Lỗi', 'Chưa confirm được', 0);
+            } else {
+                setTxState('B', 'error', 'fa-times', 'Lỗi', 'Không gửi được', 0);
+            }
+
+            bcHint.style.display = 'none';
+            errorBox.style.display = 'block';
+            errorBox.textContent = 'Lỗi: ' + (data.blockchain_error || 'Không rõ');
+            retryBox.style.display = 'block';
+            stopPolling();
+        }
+    }
+
+    async function pollStatus() {
+        pollingAttempts++;
+        if (pollingAttempts > MAX_POLLING_ATTEMPTS) {
+            stopPolling();
+            bcHint.textContent = 'Đã quá 20 phút chờ mạng Sepolia. Vui lòng thử lại hoặc liên hệ admin.';
+            return;
+        }
+        try {
+            const resp = await fetch(statusUrl);
+            const data = await resp.json();
+            if (data.ok) updateUI(data);
+        } catch (e) {
+            console.error('Polling error:', e);
+        }
+    }
+
+    function startPolling() {
+        pollStatus();
+        pollingInterval = setInterval(pollStatus, 5000);
+    }
+
+    function stopPolling() {
+        if (pollingInterval) {
+            clearInterval(pollingInterval);
+            pollingInterval = null;
+        }
+    }
+
+    document.getElementById('btnRetryBlockchain')?.addEventListener('click', async () => {
+        try {
+            const resp = await fetch(retryUrl, { method: 'POST' });
+            const data = await resp.json();
+            if (data.ok) {
+                pollingAttempts = 0;
+                errorBox.style.display = 'none';
+                retryBox.style.display = 'none';
+                startPolling();
+            } else {
+                alert(data.message || 'Lỗi retry');
+            }
+        } catch (e) {
+            alert('Lỗi kết nối: ' + e.message);
+        }
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+        startPolling();
+    });
+</script>
+{% endif %}
+{% endblock %}

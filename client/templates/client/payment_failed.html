@@ -1,0 +1,65 @@
+{% extends 'client/base_client.html' %}
+{% load static %}
+
+{% block title %}Thanh toán thất bại - Quỹ Nhân Ái{% endblock %}
+
+{% block extra_css %}
+<style>
+    .card-receipt { border: none; border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); overflow: hidden; background: var(--white); }
+    .receipt-header { background: linear-gradient(135deg, var(--danger-600) 0%, var(--danger-500) 100%); color: var(--white); padding: 48px 24px; text-align: center; position: relative; }
+    .receipt-header::after {
+        content: ""; position: absolute; bottom: -10px; left: 0; width: 100%; height: 20px;
+        background: radial-gradient(circle, transparent 10px, var(--white) 11px); background-size: 20px 20px;
+    }
+    .shake { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+    @keyframes shake { 10%, 90% { transform: translate3d(-1px, 0, 0); } 20%, 80% { transform: translate3d(2px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-4px, 0, 0); } 40%, 60% { transform: translate3d(4px, 0, 0); } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-7 col-lg-6">
+            <div class="card card-receipt">
+                <div class="receipt-header">
+                    <div class="mb-3 shake">
+                        <i class="fas fa-circle-xmark fa-5x text-white shadow-sm rounded-circle"></i>
+                    </div>
+                    <h2 class="fw-800 mb-1">Thanh toán thất bại!</h2>
+                    <p class="opacity-75 m-0 small fw-600">Giao dịch không thể hoàn tất vào lúc này.</p>
+                </div>
+
+                <div class="card-body p-4 p-md-5 pt-5">
+                    <div class="alert bg-danger-100 border-danger-500 py-3 radius-md mb-4 text-danger d-flex align-items-center">
+                        <i class="fas fa-triangle-exclamation me-3 fs-4"></i>
+                        <div class="small fw-bold">Lý do: {{ message|default:"Đã xảy ra lỗi không xác định trong quá trình xử lý thanh toán." }}</div>
+                    </div>
+
+                    <div class="bg-light radius-lg border p-4 mb-4">
+                        <h6 class="fw-800 text-dark mb-3 small text-uppercase">Bạn có thể thử các cách sau:</h6>
+                        <ul class="small text-neutral-500 mb-0 ps-3">
+                            <li class="mb-2">Kiểm tra lại số dư tài khoản ngân hàng hoặc ví điện tử.</li>
+                            <li class="mb-2">Đảm bảo kết nối mạng ổn định và thử lại sau ít phút.</li>
+                            <li>Sử dụng một phương thức thanh toán khác nếu lỗi vẫn tiếp diễn.</li>
+                        </ul>
+                    </div>
+
+                    <div class="d-grid gap-3 mt-5">
+                        <a href="{% url 'client:trangchu' %}" class="btn btn-primary py-3 fw-800 radius-pill shadow-btn">
+                            <i class="fas fa-rotate-left me-2"></i> THỬ LẠI QUYÊN GÓP
+                        </a>
+                        <a href="/" class="btn btn-light border py-2 small fw-600 radius-pill">
+                            Về trang chủ
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .fw-800 { font-weight: 800; }
+    .fw-600 { font-weight: 600; }
+</style>
+{% endblock %}

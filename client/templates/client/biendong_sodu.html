@@ -1,0 +1,244 @@
+{% extends 'client/base_client.html' %}
+{% load humanize %}
+
+{% block title %}Biến động số dư - Minh bạch tài chính{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Hero with Dynamic Background */
+    .finance-hero {
+        background: linear-gradient(135deg, var(--primary-950) 0%, var(--primary-900) 50%, var(--primary-800) 100%);
+        padding: 80px 0 100px;
+        color: white;
+        position: relative;
+        overflow: hidden;
+    }
+    .finance-hero::before {
+        content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+        background: radial-gradient(circle, rgba(255,255,255,0.05) 0%, transparent 60%);
+        animation: pulse-bg 10s ease-in-out infinite;
+    }
+    @keyframes pulse-bg { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+
+    /* Stat Cards - Glassmorphism */
+    .stat-card {
+        background: rgba(255, 255, 255, 0.08);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        border-radius: var(--radius-lg);
+        padding: 24px;
+        text-align: center;
+        transition: all 0.3s ease;
+        height: 100%;
+    }
+    .stat-card:hover { transform: translateY(-5px); background: rgba(255, 255, 255, 0.12); box-shadow: var(--shadow-lg); }
+    .stat-icon {
+        width: 52px; height: 52px; border-radius: 14px;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 20px; margin: 0 auto 16px;
+    }
+    .stat-card h3 { font-size: 1.8rem; font-weight: 800; margin: 0; color: white; }
+    .stat-card p { font-size: 0.75rem; opacity: 0.7; margin: 5px 0 0; text-transform: uppercase; letter-spacing: 1.5px; }
+
+    /* Icon Variations */
+    .stat-icon-success { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
+    .stat-icon-danger { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+    .stat-icon-primary { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
+    .stat-icon-warning { background: rgba(234, 179, 8, 0.2); color: #fbbf24; }
+
+    /* Filter Bar Overlap */
+    .filter-bar {
+        background: white; border-radius: var(--radius-lg); padding: 24px 32px; 
+        margin-top: -50px; position: relative; z-index: 20;
+        box-shadow: var(--shadow-lg); border: 1px solid var(--primary-100);
+    }
+
+    /* Transaction Table */
+    .txn-card { border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-md); border: 1px solid var(--primary-100); }
+    .txn-table thead th {
+        background: var(--primary-50); border-bottom: 2px solid var(--primary-100);
+        font-weight: 700; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px;
+        color: var(--primary-800); padding: 16px;
+    }
+    .txn-table tbody td { padding: 16px; vertical-align: middle; }
+
+    /* Badges */
+    .badge-in { background: var(--success-100); color: var(--success-600); font-weight: 700; padding: 6px 14px; border-radius: 20px; font-size: 0.75rem; }
+    .badge-out { background: var(--accent-100); color: var(--accent-600); font-weight: 700; padding: 6px 14px; border-radius: 20px; font-size: 0.75rem; }
+    .amount-in { color: var(--success-600); font-weight: 700; }
+    .amount-out { color: var(--accent-600); font-weight: 700; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- HERO SECTION -->
+<section class="finance-hero">
+    <div class="container position-relative">
+        <div class="text-center mb-5">
+            <h1 class="fw-800 display-5 mb-3">Biến động số dư</h1>
+            <p class="opacity-75 fs-6 mb-0 mx-auto" style="max-width: 600px;">
+                Minh bạch 100% dòng tiền. Theo dõi mọi khoản đóng góp và giải ngân theo thời gian thực.
+            </p>
+        </div>
+
+        <div class="row g-4 justify-content-center">
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="stat-icon stat-icon-success"><i class="fas fa-arrow-trend-down"></i></div>
+                    <h3>{{ total_in|intcomma }} đ</h3>
+                    <p>Tổng tiền vào</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="stat-icon stat-icon-danger"><i class="fas fa-arrow-trend-up"></i></div>
+                    <h3>{{ total_out|intcomma }} đ</h3>
+                    <p>Tổng tiền ra</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="stat-icon stat-icon-primary"><i class="fas fa-wallet"></i></div>
+                    <h3>{{ total_balance|intcomma }} đ</h3>
+                    <p>Số dư hiện tại</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="stat-icon stat-icon-warning"><i class="fas fa-receipt"></i></div>
+                    <h3>{{ total_transactions|intcomma }}</h3>
+                    <p>Giao dịch</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- FILTER BAR -->
+<div class="container">
+    <div class="filter-bar">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label fw-bold small text-muted text-uppercase">Chiến dịch</label>
+                <select name="campaign" class="form-select py-2">
+                    <option value="">— Tất cả chiến dịch —</option>
+                    {% for c in all_campaigns %}
+                    <option value="{{ c.id }}" {% if selected_campaign == c.id|stringformat:"d" %}selected{% endif %}>{{ c.title|truncatechars:60 }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-bold small text-muted text-uppercase">Loại giao dịch</label>
+                <select name="type" class="form-select py-2">
+                    <option value="">Tất cả (Thu & Chi)</option>
+                    <option value="in" {% if selected_type == "in" %}selected{% endif %}>💰 Tiền VÀO (Ủng hộ)</option>
+                    <option value="out" {% if selected_type == "out" %}selected{% endif %}>💸 Tiền RA (Giải ngân)</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-primary w-100 fw-bold py-2 radius-lg">
+                    <i class="fas fa-filter me-2"></i> Lọc dữ liệu
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="container mt-5 mb-5">
+    <div class="card-charity txn-card">
+        <div class="table-responsive">
+            <table class="table txn-table mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-4">Thời gian</th>
+                        <th>Loại</th>
+                        <th>Số tiền</th>
+                        <th>Chiến dịch</th>
+                        <th>Nguồn / Nội dung</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in statements %}
+                    <tr>
+                        <td class="ps-4">
+                            <div class="fw-bold small text-dark">{{ s.transaction_date|date:"H:i" }}</div>
+                            <div class="text-xs text-muted">{{ s.transaction_date|date:"d/m/Y" }}</div>
+                        </td>
+                        <td>
+                            {% if s.transaction_type == 'in' %}
+                                <span class="badge-in"><i class="fas fa-plus-circle me-1"></i> Thu</span>
+                            {% else %}
+                                <span class="badge-out"><i class="fas fa-minus-circle me-1"></i> Chi</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if s.transaction_type == 'in' %}
+                                <span class="amount-in">+{{ s.amount|intcomma }}đ</span>
+                            {% else %}
+                                <span class="amount-out">-{{ s.amount|intcomma }}đ</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{% url 'client:chitiet_chiendich' s.campaign.id %}" class="text-decoration-none text-primary small fw-bold">
+                                {{ s.campaign.title|truncatechars:40 }}
+                            </a>
+                        </td>
+                        <td>
+                            <div class="small fw-600 text-dark">{{ s.source|upper }}</div>
+                            <div class="text-xs text-muted text-truncate" style="max-width: 250px;">{{ s.description|default:"—" }}</div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center py-5">
+                            <i class="fas fa-folder-open fa-3x text-muted opacity-20 mb-3"></i>
+                            <p class="text-muted">Không tìm thấy dữ liệu giao dịch phù hợp.</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- INFO SECTION -->
+<div class="container mb-5">
+    <div class="row g-4">
+        <div class="col-md-4">
+            <div class="d-flex gap-3 p-4 radius-lg bg-light border border-primary">
+                <i class="fas fa-shield-check fa-2x text-primary"></i>
+                <div>
+                    <h6 class="fw-bold mb-1">Dữ liệu niêm phong</h6>
+                    <p class="text-xs text-muted m-0">Mọi bản ghi tài chính được bảo vệ bởi công nghệ Blockchain, không thể xóa bỏ.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="d-flex gap-3 p-4 radius-lg bg-light border border-primary">
+                <i class="fas fa-bolt fa-2x text-primary"></i>
+                <div>
+                    <h6 class="fw-bold mb-1">Cập nhật tức thì</h6>
+                    <p class="text-xs text-muted m-0">Giao dịch được ghi nhận ngay khi có xác nhận từ ngân hàng hoặc cổng thanh toán.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="d-flex gap-3 p-4 radius-lg bg-light border border-primary">
+                <i class="fas fa-eye fa-2x text-primary"></i>
+                <div>
+                    <h6 class="fw-bold mb-1">Công khai 24/7</h6>
+                    <p class="text-xs text-muted m-0">Bất kỳ ai cũng có quyền truy cập và kiểm tra tính minh bạch của quỹ.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .fw-800 { font-weight: 800; }
+    .fw-600 { font-weight: 600; }
+    .opacity-20 { opacity: 0.2; }
+</style>
+{% endblock %}

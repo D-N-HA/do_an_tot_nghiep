@@ -1,0 +1,540 @@
+{% extends 'client/base_client.html' %}
+{% load humanize %}
+
+{% block content %}
+
+<div class="container py-4">
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card-charity overflow-hidden mb-4 position-relative">
+                <img src="{{ campaign.cover_image_url|default:campaign.avatar_image_url }}" 
+                     class="w-100 object-fit-cover" 
+                     style="height: 440px;" 
+                     alt="{{ campaign.title }}"
+                     onerror="this.src='https://placehold.co/800x450?text=Chiến+dịch';">
+                
+                <div class="position-absolute top-0 start-0 m-3">
+                    <span class="badge bg-primary fs-6 shadow-sm px-3 py-2 rounded-pill">
+                        <i class="fas fa-tag me-1"></i> {{ campaign.category.name|default:"Chung" }}
+                    </span>
+                </div>
+            </div>
+
+            <h1 class="fw-800 mb-3 text-neutral-900">{{ campaign.title }}</h1>
+            
+            <div class="d-flex align-items-center mb-4 text-muted gap-3 flex-wrap">
+                <span class="small"><i class="fas fa-calendar-alt me-2 text-primary"></i>Thời gian: <strong>{{ campaign.start_date|date:"d/m/Y" }} - {{ campaign.end_date|date:"d/m/Y" }}</strong></span>
+                <span class="vr d-none d-md-block" style="height: 15px;"></span>
+                <span class="small"><i class="fas fa-building me-2 text-primary"></i>Tổ chức: <strong class="text-trust">{{ campaign.organization.name }}</strong></span>
+                {% if campaign.target_program %}
+                <span class="vr d-none d-md-block" style="height: 15px;"></span>
+                <span class="small"><i class="fas fa-bullseye me-2 text-primary"></i>Chương trình: <strong class="text-trust">{{ campaign.target_program.name }}</strong></span>
+                {% endif %}
+                {% if campaign.occasion %}
+                <span class="vr d-none d-md-block" style="height: 15px;"></span>
+                <span class="small"><i class="fas fa-star me-2 text-primary"></i>Dịp: <strong class="text-trust">{{ campaign.occasion.name }}</strong></span>
+                {% endif %}
+            </div>
+
+            {% if campaign.short_description %}
+            <p class="lead text-neutral-700 mb-4">{{ campaign.short_description }}</p>
+            {% endif %}
+
+            <hr class="opacity-10 mb-4">
+
+            <div class="campaign-content mt-4 lh-lg text-justify text-neutral-700">
+                <h4 class="fw-bold mb-3 text-dark border-start border-4 border-primary ps-3">Câu chuyện</h4>
+                <div class="ps-1">
+                    {{ campaign.full_description|linebreaks }}
+                </div>
+            </div>
+
+            {% if campaign.documents_urls %}
+            <div class="mt-5 p-4 bg-light radius-lg border">
+                <h4 class="fw-bold mb-4 border-start border-4 border-info ps-3">
+                    📄 Tài liệu minh chứng
+                </h4>
+                <ul class="list-group list-group-flush">
+                    {% for doc_url in campaign.documents_urls %}
+                    <li class="list-group-item d-flex align-items-center justify-content-between px-0 bg-transparent">
+                        <a href="{{ doc_url }}" target="_blank" class="text-primary fw-bold text-decoration-none d-flex align-items-center">
+                            <i class="fas fa-file-alt me-2"></i> {{ doc_url|truncatechars:70 }}
+                        </a>
+                        <a href="{{ doc_url }}" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill">
+                            <i class="fas fa-download me-1"></i> Tải về
+                        </a>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            {% if campaign.detail %}
+            <div class="beneficiary-detail mt-5">
+                <h4 class="fw-bold mb-4 border-start border-4 border-primary ps-3 text-dark">
+                    👤 Chi tiết người thụ hưởng
+                </h4>
+                <div class="card-charity p-4 bg-white border border-primary-100 radius-lg shadow-sm">
+                    <div class="row g-4">
+                        <div class="col-md-7">
+                            <ul class="list-unstyled mb-0">
+                                <li class="mb-3 d-flex align-items-center gap-2">
+                                    <i class="fas fa-user text-primary" style="width: 20px;"></i>
+                                    <strong>Họ tên:</strong>
+                                    <span class="ms-1">
+                                        {% if campaign.is_protected_beneficiary %}
+                                            <span class="badge bg-primary-100 text-primary border border-primary-200">Mã số: BN-{{ campaign.id }}</span>
+                                        {% else %}
+                                            {{ campaign.detail.beneficiary_name }}
+                                        {% endif %}
+                                    </span>
+                                </li>
+                                <li class="mb-3 d-flex align-items-center gap-2">
+                                    <i class="fas fa-cake-candles text-primary" style="width: 20px;"></i>
+                                    <strong>Độ tuổi/Năm sinh:</strong>
+                                    <span class="ms-1">{{ campaign.detail.beneficiary_age|default:"Không công khai" }}</span>
+                                </li>
+                                <li class="mb-3 d-flex align-items-center gap-2">
+                                    <i class="fas fa-location-dot text-primary" style="width: 20px;"></i>
+                                    <strong>Khu vực:</strong>
+                                    <span class="ms-1">
+                                        {{ campaign.beneficiary_province }}
+                                        {% if not campaign.is_protected_beneficiary %}
+                                            {% if campaign.beneficiary_ward %}, {{ campaign.beneficiary_ward }}{% endif %}
+                                            {% if campaign.beneficiary_address %}, {{ campaign.beneficiary_address }}{% endif %}
+                                        {% endif %}
+                                    </span>
+                                </li>
+                            </ul>
+                            <div class="mt-4 p-3 bg-light radius-md border border-dashed">
+                                <h6 class="fw-bold text-dark mb-2">Hoàn cảnh chi tiết:</h6>
+                                <div class="small text-neutral-700 lh-base">
+                                    {{ campaign.detail.story|linebreaks }}
+                                </div>
+                            </div>
+                        </div>
+                        {% if campaign.detail.images_urls %}
+                        <div class="col-md-5">
+                            <div class="row g-2">
+                                {% for img_url in campaign.detail.images_urls %}
+                                <div class="col-6">
+                                    <div class="overflow-hidden rounded-3 border">
+                                        <img src="{{ img_url }}" 
+                                             class="w-100 object-fit-cover shadow-sm"
+                                             style="height: 120px; {% if campaign.is_protected_beneficiary %}filter: blur(12px); transform: scale(1.1);{% endif %}"
+                                             alt="Ảnh hoàn cảnh">
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            {% if campaign.is_protected_beneficiary %}
+                            <div class="mt-2 text-center">
+                                <small class="text-muted fst-italic"><i class="fas fa-eye-slash me-1"></i> Hình ảnh đã được làm mờ để bảo vệ quyền riêng tư</small>
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            {% if active_proposals %}
+            <div class="mt-5 p-4 radius-lg border border-primary-100" style="background: linear-gradient(135deg, var(--primary-50) 0%, var(--white) 100%);">
+                <h4 class="fw-bold mb-4 border-start border-4 border-primary ps-3">
+                    🗳️ Bỏ phiếu giải ngân
+                </h4>
+
+                {% if user_can_vote %}
+                <div class="alert bg-primary-100 border-primary-200 d-flex align-items-start mb-4 p-3 radius-md">
+                    <i class="fas fa-circle-info me-3 fs-4 text-primary mt-1"></i>
+                    <div>
+                        <strong class="text-primary d-block mb-1">Quyền bỏ phiếu của bạn</strong>
+                        <span class="small">Trọng số <strong>{{ user_voting_power|intcomma }}đ</strong> (~{{ user_voting_pct|floatformat:1 }}% tổng quyền biểu quyết).</span>
+                        <br><small class="text-muted">Được tính dựa trên số tiền bạn đã ủng hộ (giới hạn tối đa 30% tổng quỹ).</small>
+                    </div>
+                </div>
+                {% endif %}
+
+                {% for item in active_proposals %}
+                <div class="card-charity border-0 mb-4 overflow-hidden">
+                    <div class="card-header border-0 py-3 px-4" style="background: linear-gradient(90deg, var(--primary-800) 0%, var(--primary-950) 100%);">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div class="text-white">
+                                <h5 class="mb-0 fw-bold">{{ item.proposal.title }}</h5>
+                                {% if item.proposal.purpose %}
+                                <small class="opacity-75">{{ item.proposal.purpose }}</small>
+                                {% endif %}
+                            </div>
+                            <div class="text-end">
+                                <span class="badge bg-white text-accent-600 fs-6 fw-800 px-3 py-2 rounded-pill shadow-sm" style="color: var(--accent-600);">
+                                    {{ item.proposal.amount_requested|intcomma }}đ
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card-body p-4">
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                {% if item.proposal.recipient_name %}
+                                <p class="mb-2 small"><i class="fas fa-user-check text-primary me-2"></i><strong>Đơn vị thụ hưởng:</strong> {{ item.proposal.recipient_name }}</p>
+                                {% endif %}
+                                <p class="mb-0 small"><i class="fas fa-id-badge text-muted me-2"></i><strong>Người đề xuất:</strong> {{ item.proposal.created_by.get_full_name|default:item.proposal.created_by.username }}</p>
+                            </div>
+                            <div class="col-md-6">
+                                <p class="mb-2 small"><i class="fas fa-hourglass-half text-warning me-2"></i><strong>Hạn bỏ phiếu:</strong> {{ item.proposal.end_date|date:"d/m/Y H:i" }}</p>
+                                <p class="mb-0 small"><i class="fas fa-users text-info me-2"></i><strong>Đã bỏ phiếu:</strong> {{ item.votes_count }}/{{ item.total_donors }} người</p>
+                            </div>
+                        </div>
+
+                        {% if item.proposal.description %}
+                        <div class="bg-light p-3 radius-md mb-4 border">
+                            <small class="text-muted fw-bold text-uppercase" style="font-size: 10px; letter-spacing: 0.5px;">Mô tả chi tiết</small>
+                            <p class="mb-0 mt-1 small">{{ item.proposal.description|truncatechars:400 }}</p>
+                        </div>
+                        {% endif %}
+
+                        <div class="mb-4">
+                            <div class="d-flex justify-content-between mb-2">
+                                <span class="fw-bold text-success small"><i class="fas fa-thumbs-up me-1"></i> ĐỒNG Ý: {{ item.yes_pct|floatformat:1 }}%</span>
+                                <span class="fw-bold text-danger small"><i class="fas fa-thumbs-down me-1"></i> TỪ CHỐI: {{ item.no_pct|floatformat:1 }}%</span>
+                            </div>
+                            <div class="progress shadow-sm" style="height: 14px; border-radius: 20px; background: var(--neutral-100);">
+                                {% if item.total_voted > 0 %}
+                                <div class="progress-bar bg-success" role="progressbar" style="width: {{ item.yes_pct }}%; border-radius: 20px 0 0 20px;" title="Đồng ý"></div>
+                                <div class="progress-bar bg-danger" role="progressbar" style="width: {{ item.no_pct }}%;" title="Từ chối"></div>
+                                {% endif %}
+                            </div>
+                            <div class="d-flex justify-content-between mt-2">
+                                <small class="text-xs text-muted fw-bold">{{ item.yes_power|intcomma }}đ</small>
+                                <small class="text-xs text-muted fw-bold">{{ item.no_power|intcomma }}đ</small>
+                            </div>
+                        </div>
+
+                        {% if item.proposal.end_date %}
+                        <div class="text-center mb-4">
+                            <span class="badge bg-light text-dark border px-4 py-2 radius-md shadow-sm">
+                                <i class="fas fa-clock-rotate-left text-warning me-2"></i>
+                                Còn lại: <strong class="countdown" data-end="{{ item.proposal.end_date|date:'c' }}">đang tính...</strong>
+                            </span>
+                        </div>
+                        {% endif %}
+
+                        {% if user.is_authenticated %}
+                            {% if item.user_voted is not None %}
+                                <div class="text-center">
+                                    <div class="badge {% if item.user_voted %}bg-success-subtle border-success{% else %}bg-danger-subtle border-danger{% endif %} border px-4 py-3 radius-md w-100 fs-6">
+                                        {% if item.user_voted %}
+                                            <i class="fas fa-check-circle me-2"></i> Bạn đã bỏ phiếu <strong>ĐỒNG Ý</strong>
+                                        {% else %}
+                                            <i class="fas fa-times-circle me-2"></i> Bạn đã bỏ phiếu <strong>TỪ CHỐI</strong>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            {% elif user_can_vote %}
+                                <div class="row g-3">
+                                    <div class="col-6">
+                                        <form method="POST" action="{% url 'client:vote_proposal' campaign.id item.proposal.id %}" class="w-100">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="vote" value="yes">
+                                            <button type="submit" class="btn btn-success w-100 py-2 shadow-sm radius-md fw-bold"
+                                                    onclick="return confirm('Bạn xác nhận ĐỒNG Ý giải ngân {{ item.proposal.amount_requested|intcomma }}đ?')">
+                                                <i class="fas fa-check me-2"></i> Đồng ý
+                                            </button>
+                                        </form>
+                                    </div>
+                                    <div class="col-6">
+                                        <form method="POST" action="{% url 'client:vote_proposal' campaign.id item.proposal.id %}" class="w-100">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="vote" value="no">
+                                            <button type="submit" class="btn btn-outline-danger w-100 py-2 radius-md fw-bold"
+                                                    onclick="return confirm('Bạn xác nhận TỪ CHỐI giải ngân này?')">
+                                                <i class="fas fa-xmark me-2"></i> Từ chối
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            {% else %}
+                                <div class="text-center bg-light p-3 radius-md border border-dashed">
+                                    <p class="text-muted mb-0 small"><i class="fas fa-lock me-2"></i> Bạn cần ủng hộ chiến dịch này để có quyền bỏ phiếu.</p>
+                                </div>
+                            {% endif %}
+                        {% else %}
+                            <div class="text-center">
+                                <a href="{% url 'admin_panel:dangnhap' %}" class="btn btn-outline-primary px-5 radius-pill fw-bold">
+                                    <i class="fas fa-sign-in-alt me-2"></i> Đăng nhập để bỏ phiếu
+                                </a>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% if completed_proposals %}
+            <div class="mt-5 p-4 bg-light radius-lg border">
+                <h4 class="fw-bold mb-4 border-start border-4 border-success ps-3">
+                    📊 Lịch sử giải ngân
+                </h4>
+
+                {% for item in completed_proposals %}
+                <div class="card border-0 shadow-sm mb-3 radius-md overflow-hidden">
+                    <div class="card-body py-3">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <div>
+                                <h6 class="mb-1 fw-bold text-dark">{{ item.proposal.title }}</h6>
+                                <div class="text-xs text-muted">
+                                    <i class="fas fa-calendar-check me-1"></i> {{ item.proposal.executed_at|date:"d/m/Y"|default:item.proposal.created_at|date:"d/m/Y" }}
+                                    <span class="mx-2">|</span>
+                                    <i class="fas fa-users me-1"></i> {{ item.votes_count }} phiếu ({{ item.yes_pct|floatformat:0 }}% thuận)
+                                </div>
+                            </div>
+                            <div class="text-end">
+                                <div class="fw-800 {% if item.proposal.status == 'executed' or item.proposal.v3_status == 'completed_audited' %}text-success{% else %}text-danger{% endif %} fs-5">
+                                    {% if item.proposal.status == 'executed' or item.proposal.v3_status == 'completed_audited' %}-{% endif %}{{ item.proposal.amount_requested|intcomma }}đ
+                                </div>
+                                {% if item.proposal.status == 'executed' or item.proposal.v3_status == 'completed_audited' %}
+                                    <span class="badge bg-success-subtle text-success border border-success radius-pill px-2">Đã giải ngân</span>
+                                {% else %}
+                                    <span class="badge bg-danger-subtle text-danger border border-danger radius-pill px-2">Bị từ chối</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% if item.proposal.disbursement_eth_tx_hash %}
+                        <div class="mt-2 pt-2 border-top">
+                            <a href="https://sepolia.etherscan.io/tx/{{ item.proposal.disbursement_eth_tx_hash }}" target="_blank"
+                               class="badge bg-primary-100 text-primary border border-primary-200 text-decoration-none py-2 px-3 radius-pill hover-up">
+                                <i class="fas fa-shield-check me-2"></i> Verified on Blockchain
+                            </a>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="mt-5 p-4 bg-white radius-lg border shadow-sm">
+                <h4 class="fw-bold mb-4 border-start border-4 border-info ps-3">
+                    📄 Minh chứng sau giải ngân
+                </h4>
+                {% for item in completed_proposals %}
+                    {% if item.proposal.post_proof_data or item.proposal.post_proof_ipfs_cid %}
+                        <div class="mb-4 pb-4 border-bottom">
+                            <h6 class="fw-bold text-dark">{{ item.proposal.title }}</h6>
+                            {% if item.proposal.post_proof_ipfs_cid %}
+                                <div class="mb-2">
+                                    <span class="badge bg-info-subtle text-info border border-info">
+                                        <i class="fas fa-link me-1"></i> IPFS CID: {{ item.proposal.post_proof_ipfs_cid }}
+                                    </span>
+                                </div>
+                            {% endif %}
+                            {% if item.proposal.post_proof_general_desc %}
+                                <p class="text-muted small lh-base">{{ item.proposal.post_proof_general_desc }}</p>
+                            {% endif %}
+                            
+                            {% if item.proposal.post_proof_data %}
+                                <div class="row g-3 mt-2">
+                                    {% for proof in item.proposal.post_proof_data %}
+                                        <div class="col-md-4 col-sm-6">
+                                            <div class="card h-100 border shadow-sm">
+                                                <a href="{{ proof.url }}" target="_blank">
+                                                    <img src="{{ proof.url }}" class="card-img-top object-fit-cover" style="height: 150px;" alt="Minh chứng">
+                                                </a>
+                                                {% if proof.desc %}
+                                                <div class="card-body p-2 bg-light">
+                                                    <p class="card-text small text-muted mb-0">{{ proof.desc }}</p>
+                                                </div>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+
+            <div class="mt-5 p-4 bg-primary-50 radius-lg border border-primary-100">
+                <h4 class="fw-bold mb-4 border-start border-4 border-primary ps-3">
+                    🚀 Nhà hảo tâm vừa đóng góp
+                </h4>
+
+                <div class="table-responsive">
+                    <table class="table table-borderless align-middle mb-0">
+                        <tbody>
+                            {% for donate in donations %}
+                            <tr class="border-bottom border-primary-100">
+                                <td style="width: 50px;">
+                                    <div class="bg-white border border-primary-200 rounded-circle d-flex align-items-center justify-content-center text-primary fw-bold shadow-sm" 
+                                         style="width: 42px; height: 42px;">
+                                        {{ donate.donor_name|slice:":1"|upper }}
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="fw-bold text-dark">
+                                        {% if donate.is_anonymous %}Mạnh thường quân{% else %}{{ donate.donor_name }}{% endif %}
+                                    </div>
+                                    <div class="text-xs text-muted"><i class="far fa-clock me-1"></i>{{ donate.created_at|timesince }} trước</div>
+                                </td>
+                                <td class="text-end">
+                                    <div class="fw-800 text-success">+{{ donate.amount|intcomma }}đ</div>
+                                    {% if donate.gas_fee_vnd %}
+                                    <div class="text-xs text-warning"><i class="fas fa-gas-pump me-1"></i>-{{ donate.gas_fee_vnd|intcomma }}đ</div>
+                                    {% endif %}
+                                    {% if donate.eth_tx_hash %}
+                                    <a href="https://sepolia.etherscan.io/tx/{{ donate.eth_tx_hash }}" target="_blank" 
+                                       class="badge bg-success-subtle text-success border border-success text-decoration-none mt-1 py-1 px-2"
+                                       title="Xem chứng thực trên Blockchain">
+                                        <i class="fas fa-shield-halved me-1"></i> Verified
+                                    </a>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="3" class="text-center text-muted py-4">
+                                    <i class="fas fa-heart-pulse fa-2x mb-2 opacity-20 d-block"></i>
+                                    Chưa có lượt ủng hộ nào. Hãy là người đầu tiên!
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card-charity p-4 sticky-top" style="top: 100px;">
+                <h5 class="fw-bold text-neutral-500 mb-3 text-uppercase small" style="letter-spacing: 1px;">Tiến độ quyên góp</h5>
+                
+                <h2 class="fw-800 text-primary mb-1">{{ campaign.current_amount|intcomma }} đ</h2>
+                <div class="text-muted small mb-3">
+                    mục tiêu <strong class="text-dark">{{ campaign.target_amount|intcomma }} đ</strong>
+                </div>
+
+                <div class="progress shadow-sm mb-4" style="height: 12px; border-radius: 10px; background: var(--primary-50);">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                         role="progressbar" 
+                         style="width: {% widthratio campaign.current_amount campaign.target_amount 100 %}%; background-color: var(--primary-800);" 
+                         aria-valuenow="{{ campaign.current_amount }}" 
+                         aria-valuemin="0" 
+                         aria-valuemax="{{ campaign.target_amount }}">
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between text-muted small mb-4 bg-light p-2 radius-md">
+                    <span><i class="fas fa-hand-holding-dollar text-success me-1"></i> Đã G.Ngân: <strong>{{ total_proposal_disbursed|intcomma }} đ</strong></span>
+                    <span><i class="fas fa-wallet text-info me-1"></i> Còn lại: <strong>{{ remaining_after_disbursed|intcomma }} đ</strong></span>
+                </div>
+
+                <div class="d-flex justify-content-between text-muted small mb-4 bg-light p-2 radius-md">
+                    <span><i class="fas fa-users text-primary me-1"></i> <strong>{{ donations.count }}</strong> lượt</span>
+                    <span><i class="fas fa-clock-rotate-left text-primary me-1"></i> Còn <strong>{{ campaign.end_date|timeuntil }}</strong></span>
+                </div>
+
+                <div class="d-flex justify-content-between text-muted small mb-4 bg-light p-2 radius-md">
+                    <span><i class="fas fa-eye text-primary me-1"></i> <strong>{{ campaign.view_count|intcomma }}</strong> lượt xem</span>
+                    <span><i class="fas fa-hand-holding-heart text-primary me-1"></i> <strong>{{ campaign.support_count|intcomma }}</strong> người ủng hộ</span>
+                </div>
+
+
+                <div class="d-grid gap-3">
+                    {% if user.is_authenticated %}
+                    <a href="{% url 'client:ungho' campaign.id %}" class="btn btn-accent btn-lg fw-bold rounded-pill py-3 shadow-accent animate__animated animate__pulse animate__infinite">
+                        <i class="fas fa-heart me-2"></i> ỦNG HỘ NGAY
+                    </a>
+                    {% else %}
+                    <a href="{% url 'admin_panel:dangnhap' %}" class="btn btn-outline-primary btn-lg fw-bold rounded-pill py-3">
+                        <i class="fas fa-sign-in-alt me-2"></i> Đăng nhập để ủng hộ
+                    </a>
+                    {% endif %}
+                    <button class="btn btn-light rounded-pill border py-2 small fw-600">
+                        <i class="fas fa-share-nodes me-2"></i> Chia sẻ chiến dịch
+                    </button>
+                </div>
+                
+                <div class="mt-4 pt-4 border-top">
+                    <div class="d-flex gap-3 mb-3">
+                        <div class="bg-success-100 text-success rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 40px; height: 40px; background: var(--success-100);">
+                            <i class="fas fa-shield-halved"></i>
+                        </div>
+                        <div>
+                            <small class="fw-bold d-block text-dark">Minh bạch Blockchain</small>
+                            <small class="text-muted" style="font-size: 11px;">Mọi khoản đóng góp được ghi nhận vĩnh viễn, công khai.</small>
+                        </div>
+                    </div>
+                    {% if active_proposals %}
+                    <div class="d-flex gap-3 mb-2">
+                        <div class="bg-primary-100 text-primary rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 40px; height: 40px; background: var(--primary-100);">
+                            <i class="fas fa-vote-yea"></i>
+                        </div>
+                        <div>
+                            <small class="fw-bold d-block text-dark">Quyền quyết định</small>
+                            <small class="text-muted" style="font-size: 11px;">Nhà hảo tâm trực tiếp bỏ phiếu cho các đề xuất chi tiêu.</small>
+                        </div>
+                    </div>
+                    {% endif %}
+                    {% if campaign.is_onchain %}
+                    <div class="d-flex gap-3 mb-3">
+                        <div class="bg-primary-100 text-primary rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 40px; height: 40px; background: var(--primary-100);">
+                            <i class="fas fa-link"></i>
+                        </div>
+                        <div>
+                            <small class="fw-bold d-block text-dark">Đồng bộ Blockchain</small>
+                            <small class="text-muted" style="font-size: 11px;">Chiến dịch đã được tạo trên blockchain vào {{ campaign.blockchain_synced_at|date:"d/m/Y H:i" }}.</small>
+                            <a href="https://sepolia.etherscan.io/tx/{{ campaign.blockchain_tx_hash }}" target="_blank" class="badge bg-primary-subtle text-primary border border-primary text-decoration-none mt-1 py-1 px-2" title="Xem giao dịch trên Etherscan">
+                                <i class="fas fa-up-right-from-square me-1"></i> Xem giao dịch
+                            </a>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .fw-800 { font-weight: 800; }
+    .fw-600 { font-weight: 600; }
+    .opacity-20 { opacity: 0.2; }
+    .hover-up { transition: 0.3s; }
+    .hover-up:hover { transform: translateY(-3px); }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    function updateCountdowns() {
+        document.querySelectorAll('.countdown').forEach(function(el) {
+            var endStr = el.getAttribute('data-end');
+            if (!endStr) return;
+            var end = new Date(endStr);
+            var now = new Date();
+            var diff = end - now;
+            if (diff <= 0) {
+                el.textContent = 'Hết hạn';
+                el.classList.add('text-danger');
+                return;
+            }
+            var days = Math.floor(diff / (1000 * 60 * 60 * 24));
+            var hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            var minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+            var parts = [];
+            if (days > 0) parts.push(days + ' ngày');
+            if (hours > 0) parts.push(hours + ' giờ');
+            parts.push(minutes + ' phút');
+            el.textContent = parts.join(' ');
+        });
+    }
+    updateCountdowns();
+    setInterval(updateCountdowns, 60000);
+});
+</script>
+
+{% endblock %}

@@ -1,0 +1,900 @@
+{% extends 'admin_panel/trangchu.html' %}
+{% load static %}
+{% load humanize %}
+
+{% block content %}
+<div class="container-fluid">
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb bg-white p-3 radius-md shadow-sm border">
+            <li class="breadcrumb-item"><a href="{% url 'admin_panel:trangchu' %}" class="text-decoration-none"><i class="fas fa-home me-1"></i> Dashboard</a></li>
+            <li class="breadcrumb-item active fw-bold text-primary" aria-current="page">Quản lý Giải ngân</li>
+        </ol>
+    </nav>
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="page-title m-0">Quản lý Giải ngân <span class="badge bg-primary-100 text-primary fs-6 ms-2">V3 — EIP-712 Multisig + PayOS</span></h2>
+        {% if role != 'supervisor' %}
+        <button type="button" class="btn btn-primary px-4 radius-pill shadow-btn" data-bs-toggle="modal" data-bs-target="#createModal">
+            <i class="fas fa-plus-circle me-2"></i> Tạo yêu cầu giải ngân
+        </button>
+        {% endif %}
+    </div>
+
+    {# ============================================================ #}
+    {# V3 STATS DASHBOARD — 4 state chính theo v3_status.             #}
+    {# ============================================================ #}
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card-charity p-3 border-start border-4 border-warning shadow-sm">
+                <div class="text-xs text-muted fw-800 text-uppercase mb-1"><i class="fas fa-signature me-1"></i> Chờ ký duyệt</div>
+                <div class="h3 fw-800 m-0 text-warning">{{ stats.pending_multisig }}</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card-charity p-3 border-start border-4 border-primary shadow-sm">
+                <div class="text-xs text-muted fw-800 text-uppercase mb-1"><i class="fas fa-paper-plane me-1"></i> Sẵn sàng giải ngân</div>
+                <div class="h3 fw-800 m-0 text-primary">{{ stats.ready_to_payout }}</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card-charity p-3 border-start border-4 border-info shadow-sm">
+                <div class="text-xs text-muted fw-800 text-uppercase mb-1"><i class="fas fa-university me-1"></i> Đang xử lý Bank</div>
+                <div class="h3 fw-800 m-0 text-info">{{ stats.fiat_transferred }}</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card-charity p-3 border-start border-4 border-success shadow-sm">
+                <div class="text-xs text-muted fw-800 text-uppercase mb-1"><i class="fas fa-check-circle me-1"></i> Đã hoàn tất</div>
+                <div class="h3 fw-800 m-0 text-success">{{ stats.completed_audited }}</div>
+            </div>
+        </div>
+        
+        <div class="col-md-6">
+            <div class="card-charity p-3 bg-light border border-primary-100 shadow-sm d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="text-xs text-muted fw-800 text-uppercase mb-1">Tổng tiền yêu cầu (đang xem)</div>
+                    <div class="h4 fw-800 m-0 text-primary">{{ stats.total_requested|intcomma }}đ</div>
+                </div>
+                <i class="fas fa-money-bill-transfer fa-2x text-primary opacity-25"></i>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card-charity p-3 bg-success-50 border border-success-200 shadow-sm d-flex justify-content-between align-items-center" style="background-color: var(--success-100);">
+                <div>
+                    <div class="text-xs text-success fw-800 text-uppercase mb-1">Đã giải ngân & audit</div>
+                    <div class="h4 fw-800 m-0 text-success">{{ stats.total_disbursed|intcomma }}đ</div>
+                </div>
+                <i class="fas fa-shield-check fa-2x text-success opacity-25"></i>
+            </div>
+        </div>
+        
+        {% if stats.payout_failed %}
+        <div class="col-12">
+            <div class="alert bg-danger-100 border-danger-500 text-danger fw-bold d-flex align-items-center">
+                <i class="fas fa-exclamation-triangle me-3 fs-4"></i> CẢNH BÁO: Có {{ stats.payout_failed }} yêu cầu giải ngân bị thất bại!
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    {# ============================================================ #}
+    {# FILTER + ACTIONS                                               #}
+    {# ============================================================ #}
+    <div class="card-charity mb-4 overflow-hidden border-0 shadow-sm">
+        <div class="card-header bg-white py-3 px-4 border-bottom">
+            <h6 class="m-0 fw-800 text-primary"><i class="fas fa-filter me-2"></i> Bộ lọc danh sách</h6>
+        </div>
+        <div class="card-body p-4">
+            <form method="GET" class="row g-3 align-items-center">
+                <div class="col-md-4">
+                    <div class="input-group">
+                        <span class="input-group-text bg-light border-end-0"><i class="fas fa-search text-muted"></i></span>
+                        <input type="text" name="q" class="form-control border-start-0 ps-0" placeholder="Tìm tiêu đề, mục đích, đơn vị..." value="{{ query }}">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <select name="status" class="form-select">
+                        <option value="">— Tất cả trạng thái V3 —</option>
+                        <option value="pending_multisig" {% if selected_status == 'pending_multisig' %}selected{% endif %}>Chờ ký duyệt</option>
+                        <option value="ready_to_payout" {% if selected_status == 'ready_to_payout' %}selected{% endif %}>Sẵn sàng giải ngân</option>
+                        <option value="fiat_transferred" {% if selected_status == 'fiat_transferred' %}selected{% endif %}>Đang xử lý Bank</option>
+                        <option value="completed_audited" {% if selected_status == 'completed_audited' %}selected{% endif %}>Đã hoàn tất</option>
+                        <option value="payout_failed" {% if selected_status == 'payout_failed' %}selected{% endif %}>Payout thất bại</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <select name="campaign" class="form-select">
+                        <option value="">— Tất cả chiến dịch —</option>
+                        {% for c in campaigns %}
+                        <option value="{{ c.id }}" {% if selected_campaign == c.id|stringformat:'d' %}selected{% endif %}>{{ c.title|truncatechars:40 }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100 fw-bold radius-md">LỌC DỮ LIỆU</button>
+                </div>
+                <div class="col-md-12 text-end mt-2">
+                    <a href="{{ export_csv_url }}" class="small fw-bold text-decoration-none me-3"><i class="fas fa-file-csv me-1"></i> Xuất CSV</a>
+                    <a href="{{ export_excel_url }}" class="small fw-bold text-decoration-none me-3"><i class="fas fa-file-excel me-1"></i> Xuất Excel</a>
+                    <a href="{% url 'admin_panel:quanly_giaingan' %}" class="small fw-bold text-decoration-none"><i class="fas fa-rotate-left me-1"></i> Xóa lọc</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {# ============================================================ #}
+    {# PROPOSALS TABLE — V3 actions column                            #}
+    {# ============================================================ #}
+    <div class="card-charity overflow-hidden border-0 shadow-sm mb-5">
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ current_url }}">
+
+            <div class="p-3 bg-light border-bottom d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-2">
+                    <select name="bulk_action" class="form-select form-select-sm" style="width: 200px;">
+                        <option value="">-- Hành động hàng loạt --</option>
+                        <option value="reject">Từ chối nhiều dòng</option>
+                        <option value="delete">Xóa nhiều dòng</option>
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-dark px-3 fw-bold" onclick="return confirm('Áp dụng thao tác cho các đề xuất đã chọn?')">Áp dụng</button>
+                </div>
+                {% if role == 'admin' %}
+                <div class="small text-muted fw-600">
+                    <i class="fas fa-info-circle text-primary"></i> Admin đóng vai trò <strong>relayer</strong> (Trả gas tự động khi submit multisig & burn).
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="table-responsive" style="max-height: 600px; overflow-y: auto;">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="bg-primary text-white sticky-top" style="z-index: 1;">
+                        <tr>
+                            <th width="4%" class="ps-4"><input type="checkbox" id="select-all-proposals" class="form-check-input"></th>
+                            <th width="5%">ID</th>
+                            <th width="22%">Chiến dịch</th>
+                            <th width="15%">Tiêu đề</th>
+                            <th width="12%">Số tiền</th>
+                            <th width="14%">V3 Status</th>
+                            <th width="28%" class="text-end pe-4">Hành động</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in proposals %}
+                        <tr>
+                            <td class="ps-4"><input type="checkbox" class="row-checkbox-proposal form-check-input" name="selected_ids" value="{{ item.obj.id }}"></td>
+                            <td class="small fw-bold text-muted">#{{ item.obj.id }}</td>
+                            <td>
+                                <div class="fw-800 text-dark mb-1">{{ item.obj.campaign.title|truncatechars:30 }}</div>
+                                {% if item.obj.campaign.organization %}
+                                <div class="text-xs text-muted"><i class="fas fa-building me-1"></i> {{ item.obj.campaign.organization.name }}</div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="fw-800 text-primary">{{ item.obj.title }}</div>
+                                {% if item.obj.purpose %}
+                                <div class="text-xs text-muted text-truncate" style="max-width: 200px;">{{ item.obj.purpose }}</div>
+                                {% endif %}
+                            </td>
+                            <td><div class="fw-800 text-accent-600">{{ item.obj.amount_requested|intcomma }}đ</div></td>
+
+                            {# =============================================================== #}
+                            {# V3 STATUS COLUMN — hiển thị state theo v3_status + signature progress. #}
+                            {# =============================================================== #}
+                            <td>
+                                {% if item.obj.v3_status == 'v3_not_started' or item.obj.v3_status == 'pending_multisig' %}
+                                    <span class="badge bg-warning-subtle text-warning border border-warning px-2 py-1 small">
+                                        <i class="fas fa-signature me-1"></i> Chờ ký duyệt
+                                    </span>
+                                    <div class="mt-2 text-xs fw-bold">
+                                        {{ item.sig_count }}/3 chữ ký
+                                    </div>
+                                    <div class="progress mt-1 mb-1" style="height: 6px; border-radius: 4px;">
+                                        {% widthratio item.sig_count 3 100 as sig_pct %}
+                                        <div class="progress-bar bg-warning" style="width: {{ sig_pct }}%"></div>
+                                    </div>
+                                    <div class="d-flex gap-1">
+                                        {% if item.has_org_sig %}<span class="badge bg-success" style="font-size: 9px;" title="Organization">Org ✓</span>{% else %}<span class="badge bg-light text-muted border" style="font-size: 9px;">Org</span>{% endif %}
+                                        {% if item.has_supervisor_sig %}<span class="badge bg-success" style="font-size: 9px;" title="Supervisor">Sup ✓</span>{% else %}<span class="badge bg-light text-muted border" style="font-size: 9px;">Sup</span>{% endif %}
+                                        {% if item.has_admin_sig %}<span class="badge bg-success" style="font-size: 9px;" title="Admin">Adm ✓</span>{% else %}<span class="badge bg-light text-muted border" style="font-size: 9px;">Adm</span>{% endif %}
+                                    </div>
+                                {% elif item.obj.v3_status == 'ready_to_payout' %}
+                                    <span class="badge bg-primary-100 text-primary border border-primary-200 px-2 py-1 small">
+                                        <i class="fas fa-paper-plane me-1"></i> Sẵn sàng G.Ngân
+                                    </span>
+                                    {% if item.obj.multisig_confirmed_at %}
+                                    <div class="text-xs text-muted mt-1">Confirmed: {{ item.obj.multisig_confirmed_at|date:"d/m H:i" }}</div>
+                                    {% endif %}
+                                {% elif item.obj.v3_status == 'payout_processing' %}
+                                    <span class="badge bg-info-subtle text-info border border-info px-2 py-1 small">
+                                        <i class="fas fa-spinner fa-spin me-1"></i> PayOS processing
+                                    </span>
+                                {% elif item.obj.v3_status == 'fiat_transferred' %}
+                                    <span class="badge bg-info px-2 py-1 small">
+                                        <i class="fas fa-university me-1"></i> Fiat đã chuyển
+                                    </span>
+                                    <div class="text-xs text-muted mt-1">
+                                        <i class="fas fa-clock"></i> Chờ burn on-chain…
+                                    </div>
+                                {% elif item.obj.v3_status == 'completed_audited' %}
+                                    <span class="badge bg-success-subtle text-success border border-success px-2 py-1 small">
+                                        <i class="fas fa-check-double me-1"></i> Đã hoàn tất
+                                    </span>
+                                    {% if item.obj.burn_completed_at %}
+                                    <div class="text-xs text-muted mt-1">Burned: {{ item.obj.burn_completed_at|date:"d/m H:i" }}</div>
+                                    {% endif %}
+                                {% elif item.obj.v3_status == 'payout_failed' %}
+                                    <span class="badge bg-danger-subtle text-danger border border-danger px-2 py-1 small">
+                                        <i class="fas fa-times-circle me-1"></i> Thất bại
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-secondary">{{ item.obj.get_v3_status_display }}</span>
+                                {% endif %}
+                            </td>
+
+                            {# =============================================================== #}
+                            {# ACTIONS COLUMN — dynamic theo v3_status                         #}
+                            {# =============================================================== #}
+                            <td class="text-end pe-4">
+                                <div class="d-flex justify-content-end gap-1 flex-wrap">
+
+                                {# ---- Detail button luôn hiện ---- #}
+                                <button type="button" class="btn btn-sm btn-white border shadow-sm" data-bs-toggle="modal" data-bs-target="#detailModal{{ item.obj.id }}" title="Chi tiết">
+                                    <i class="fas fa-eye text-primary"></i>
+                                </button>
+
+                                {# ---- IPFS evidence ---- #}
+                                {% if item.obj.evidence_url %}
+                                <a href="{{ item.obj.evidence_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-white border shadow-sm text-success" title="Mở hóa đơn IPFS">
+                                    <i class="fas fa-file-invoice"></i> IPFS
+                                </a>
+                                {% endif %}
+
+                                {# ---- PENDING_MULTISIG: Ký EIP-712 ---- #}
+                                {% if item.can_sign %}
+                                <button type="button" class="btn btn-sm btn-primary fw-bold shadow-sm"
+                                        onclick="window.V3Disbursement.signAs({{ item.obj.id }}, '{{ item.can_sign_as }}')">
+                                    <i class="fas fa-signature me-1"></i> Ký duyệt ({{ item.can_sign_as|title }})
+                                </button>
+                                {% elif item.already_signed %}
+                                <button type="button" class="btn btn-sm btn-success fw-bold opacity-75" disabled title="Bạn đã ký rồi">
+                                    <i class="fas fa-check me-1"></i> Đã ký ({{ item.can_sign_as|title }})
+                                </button>
+                                {% endif %}
+
+                                {# ---- Admin: Relay multisig khi đủ 3 sig ---- #}
+                                {% if item.can_relay_multisig %}
+                                <button type="button" class="btn btn-sm btn-warning fw-bold shadow-sm"
+                                        onclick="window.V3Disbursement.relayMultisig({{ item.obj.id }})"
+                                        title="Submit 3 sigs lên smart3 (Admin trả gas)">
+                                    <i class="fas fa-upload me-1"></i> Relay lên chain
+                                </button>
+                                {% endif %}
+                                {% if item.relay_pending %}
+                                <button type="button" class="btn btn-sm btn-secondary opacity-75" disabled>
+                                    <i class="fas fa-spinner fa-spin me-1"></i> Đang chờ confirm
+                                </button>
+                                {% endif %}
+
+                                {# ---- READY_TO_PAYOUT: PayOS Payout AUTO ---- #}
+                                {% if item.can_trigger_payout %}
+                                <button type="button" class="btn btn-sm btn-accent fw-bold shadow-accent"
+                                        onclick="window.V3Disbursement.triggerPayout({{ item.obj.id }})"
+                                        title="Gửi lệnh PayOS Payout — tiền sẽ tự động chuyển vào STK của tổ chức">
+                                    <i class="fas fa-paper-plane me-1"></i> Thực thi PayOS
+                                </button>
+                                {% endif %}
+
+                                {# ---- FIAT_TRANSFERRED/PROCESSING ---- #}
+                                {% if item.obj.v3_status == 'fiat_transferred' or item.obj.v3_status == 'payout_processing' %}
+                                <button type="button" class="btn btn-sm btn-info opacity-75 text-white" disabled>
+                                    <i class="fas fa-spinner fa-spin"></i> Chờ hệ thống...
+                                </button>
+                                {% endif %}
+
+                                {# ---- DEV-ONLY Simulate ---- #}
+                                {% if debug and role == 'admin' and item.obj.v3_status == 'payout_processing' %}
+                                <button type="button" class="btn btn-sm btn-outline-secondary"
+                                        onclick="window.V3Disbursement.simulateWebhook({{ item.obj.id }})"
+                                        title="[DEV] giả PayOS webhook success">
+                                    <i class="fas fa-flask"></i> Simulate
+                                </button>
+                                {% endif %}
+
+                                {# ---- COMPLETED_AUDITED: Post Proof ---- #}
+                                {% if item.obj.v3_status == 'completed_audited' %}
+                                    {% if item.obj.burn_tx_hash %}
+                                    <a href="https://sepolia.etherscan.io/tx/{{ item.obj.burn_tx_hash|urlencode }}" target="_blank" rel="noopener"
+                                       class="btn btn-sm btn-outline-success fw-bold" title="Xem burn tx trên Etherscan">
+                                        <i class="fas fa-fire me-1"></i> Burn Tx
+                                    </a>
+                                    {% endif %}
+                                    {% if item.obj.post_proof_ipfs_cid %}
+                                        {# Đã upload — chỉ cho xem, không cho upload lại #}
+                                        <button type="button" class="btn btn-sm btn-outline-info fw-bold"
+                                                onclick="(function(){ var el = document.getElementById('postProofModal{{ item.obj.id }}'); var m = bootstrap.Modal.getOrCreateInstance(el); m.show(); })()"
+                                                title="Xem minh chứng đã upload lên IPFS">
+                                            <i class="fas fa-eye me-1"></i> Xem minh chứng
+                                        </button>
+                                    {% else %}
+                                        {# Chưa upload — cho phép upload 1 lần #}
+                                        <button type="button" class="btn btn-sm btn-info fw-bold text-white shadow-sm"
+                                                onclick="(function(){ var el = document.getElementById('postProofModal{{ item.obj.id }}'); var m = bootstrap.Modal.getOrCreateInstance(el); m.show(); })()"
+                                                title="Up minh chứng sau giải ngân lên IPFS (chỉ 1 lần)">
+                                            <i class="fas fa-cloud-upload-alt me-1"></i> Up IPFS
+                                        </button>
+                                    {% endif %}
+                                {% endif %}
+
+                                {# ---- Admin Reject ---- #}
+                                {% if item.can_reject %}
+                                <a href="{% url 'admin_panel:huy_giaingan' item.obj.id %}" class="btn btn-sm btn-white border shadow-sm text-danger"
+                                   onclick="return confirm('Từ chối yêu cầu này?')" title="Từ chối">
+                                    <i class="fas fa-xmark"></i>
+                                </a>
+                                {% endif %}
+
+                                </div>
+                            </td>
+                        </tr>
+
+                        {# =============================================================== #}
+                        {# DETAIL MODAL — gồm V3 audit trail                                #}
+                        {# =============================================================== #}
+                        <div class="modal fade" id="detailModal{{ item.obj.id }}" tabindex="-1">
+                            <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                                <div class="modal-content border-0 shadow-lg radius-lg overflow-hidden">
+                                    <div class="modal-header bg-primary text-white border-0 py-4">
+                                        <h5 class="modal-title fw-800"><i class="fas fa-info-circle me-2"></i> Chi tiết đề xuất #{{ item.obj.id }}</h5>
+                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                    </div>
+                                    <div class="modal-body p-4 p-md-5 bg-light">
+                                        <div class="bg-white p-4 radius-md border shadow-sm mb-4">
+                                            <div class="row g-3">
+                                                <div class="col-md-6">
+                                                    <p class="mb-2 text-muted small text-uppercase fw-bold">Chiến dịch</p>
+                                                    <p class="fw-600 text-dark">{{ item.obj.campaign.title }}</p>
+
+                                                    <p class="mb-2 text-muted small text-uppercase fw-bold">Tiêu đề</p>
+                                                    <p class="fw-600 text-dark">{{ item.obj.title }}</p>
+
+                                                    <p class="mb-2 text-muted small text-uppercase fw-bold">Số tiền</p>
+                                                    <p class="text-accent-600 fw-800 fs-4 mb-3">{{ item.obj.amount_requested|intcomma }}đ</p>
+
+                                                    <p class="mb-2 text-muted small text-uppercase fw-bold">Đơn vị thụ hưởng</p>
+                                                    <p class="fw-600 text-dark">{{ item.obj.recipient_name|default:"—" }}</p>
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <p class="mb-2 text-muted small text-uppercase fw-bold">V3 Status</p>
+                                                    <p><span class="badge bg-primary px-3 py-2 radius-pill">{{ item.obj.get_v3_status_display }}</span></p>
+
+                                                    <p class="mb-2 text-muted small text-uppercase fw-bold">Người tạo</p>
+                                                    <p class="fw-600 text-dark">{{ item.obj.created_by.get_full_name|default:item.obj.created_by.username }}</p>
+
+                                                    <p class="mb-2 text-muted small text-uppercase fw-bold">Ngày tạo</p>
+                                                    <p class="fw-600 text-dark">{{ item.obj.created_at|date:"d/m/Y H:i" }}</p>
+
+                                                    {% if item.obj.evidence_url %}
+                                                    <p class="mb-2 text-muted small text-uppercase fw-bold">Minh chứng</p>
+                                                    <a href="{{ item.obj.evidence_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success fw-bold radius-pill">
+                                                        <i class="fas fa-file-invoice me-1"></i> Xem tài liệu
+                                                    </a>
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+                                            {% if item.obj.ipfs_cid %}
+                                            <hr class="opacity-10 my-3">
+                                            <div class="d-flex align-items-center">
+                                                <span class="text-muted small fw-bold me-2">IPFS CID:</span>
+                                                <code class="bg-primary-50 text-primary px-2 py-1 radius-sm small">{{ item.obj.ipfs_cid }}</code>
+                                            </div>
+                                            {% endif %}
+                                        </div>
+
+                                        {# ---- V3 AUDIT TRAIL ---- #}
+                                        <h6 class="fw-800 mt-4 mb-3 text-primary"><i class="fas fa-list-check me-2"></i> V3 Audit Trail</h6>
+                                        <div class="list-group shadow-sm radius-md border-0">
+                                            <div class="list-group-item bg-white border-primary-100 py-3">
+                                                <div class="d-flex justify-content-between align-items-center">
+                                                    <div>
+                                                        <strong class="text-dark">Phase 1 — Proposal + IPFS</strong>
+                                                        <div class="text-xs text-muted mt-1">Lưu trữ minh chứng phi tập trung</div>
+                                                    </div>
+                                                    <span class="badge bg-success radius-pill px-3"><i class="fas fa-check me-1"></i> Done</span>
+                                                </div>
+                                            </div>
+
+                                            <div class="list-group-item bg-white border-primary-100 py-3">
+                                                <div class="d-flex justify-content-between align-items-center">
+                                                    <div>
+                                                        <strong class="text-dark">Phase 2 — 3 chữ ký EIP-712</strong>
+                                                        <div class="text-xs text-muted mt-1">
+                                                            Organization {% if item.has_org_sig %}<span class="text-success fw-bold">✓</span>{% else %}⏳{% endif %} ·
+                                                            Supervisor {% if item.has_supervisor_sig %}<span class="text-success fw-bold">✓</span>{% else %}⏳{% endif %} ·
+                                                            Admin {% if item.has_admin_sig %}<span class="text-success fw-bold">✓</span>{% else %}⏳{% endif %}
+                                                        </div>
+                                                    </div>
+                                                    <span class="badge {% if item.sig_count == 3 %}bg-success{% else %}bg-warning-subtle text-warning border border-warning{% endif %} radius-pill px-3">
+                                                        {{ item.sig_count }}/3
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            <div class="list-group-item bg-white border-primary-100 py-3">
+                                                <div class="d-flex justify-content-between align-items-center">
+                                                    <div>
+                                                        <strong class="text-dark">Phase 3a — Relay Multisig on-chain</strong>
+                                                        {% if item.obj.multisig_confirmed_tx_hash %}
+                                                        <div class="text-xs mt-1">
+                                                            <a href="https://sepolia.etherscan.io/tx/{{ item.obj.multisig_confirmed_tx_hash|urlencode }}" target="_blank" class="text-decoration-none">
+                                                                {{ item.obj.multisig_confirmed_tx_hash|truncatechars:30 }} <i class="fas fa-external-link-alt"></i>
+                                                            </a>
+                                                        </div>
+                                                        {% elif item.relay_pending %}
+                                                        <div class="text-xs text-muted mt-1"><i class="fas fa-spinner fa-spin text-primary"></i> Đang chờ Sepolia confirm.</div>
+                                                        {% else %}
+                                                        <div class="text-xs text-muted mt-1">Chưa relay.</div>
+                                                        {% endif %}
+                                                    </div>
+                                                    <span class="badge {% if item.obj.multisig_confirmed_tx_hash %}bg-success{% else %}bg-light text-muted border{% endif %} radius-pill px-3">
+                                                        {% if item.obj.multisig_confirmed_tx_hash %}<i class="fas fa-check me-1"></i> Done{% elif item.relay_pending %}Pending{% else %}Waiting{% endif %}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            <div class="list-group-item bg-white border-primary-100 py-3">
+                                                <div class="d-flex justify-content-between align-items-center">
+                                                    <div>
+                                                        <strong class="text-dark">Phase 3b — PayOS Payout</strong>
+                                                        {% if item.obj.payos_payout_id %}
+                                                        <div class="text-xs text-muted mt-1">ID: <code>{{ item.obj.payos_payout_id }}</code></div>
+                                                        {% endif %}
+                                                        {% if item.obj.bank_tx_id %}
+                                                        <div class="text-xs mt-1 text-primary">Bank Tx: <code>{{ item.obj.bank_tx_id }}</code></div>
+                                                        {% endif %}
+                                                    </div>
+                                                    <span class="badge {% if item.obj.bank_tx_id %}bg-success{% elif item.obj.payos_payout_id %}bg-info-subtle text-info border border-info{% else %}bg-light text-muted border{% endif %} radius-pill px-3">
+                                                        {% if item.obj.bank_tx_id %}<i class="fas fa-check me-1"></i> Done{% elif item.obj.payos_payout_id %}Processing{% else %}Waiting{% endif %}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            <div class="list-group-item bg-white border-primary-100 py-3">
+                                                <div class="d-flex justify-content-between align-items-center">
+                                                    <div>
+                                                        <strong class="text-dark">Phase 4 — Burn VNDT on-chain</strong>
+                                                        {% if item.obj.burn_tx_hash %}
+                                                        <div class="text-xs mt-1">
+                                                            <a href="https://sepolia.etherscan.io/tx/{{ item.obj.burn_tx_hash|urlencode }}" target="_blank" class="text-decoration-none text-success">
+                                                                {{ item.obj.burn_tx_hash|truncatechars:30 }} <i class="fas fa-external-link-alt"></i>
+                                                            </a>
+                                                        </div>
+                                                        {% else %}
+                                                        <div class="text-xs text-muted mt-1">Chưa burn.</div>
+                                                        {% endif %}
+                                                    </div>
+                                                    <span class="badge {% if item.obj.burn_tx_hash %}bg-success{% else %}bg-light text-muted border{% endif %} radius-pill px-3">
+                                                        {% if item.obj.burn_tx_hash %}<i class="fas fa-fire me-1"></i> Burned{% else %}Waiting{% endif %}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {% if item.obj.payout_error %}
+                                        <div class="alert bg-danger-100 border-danger-500 text-danger mt-4 radius-md">
+                                            <strong><i class="fas fa-exclamation-triangle me-2"></i> Lỗi gần nhất:</strong><br>
+                                            <span class="small fw-600">{{ item.obj.payout_error }}</span>
+                                        </div>
+                                        {% endif %}
+
+                                        <div class="bg-white p-4 radius-md border shadow-sm mt-4">
+                                            <h6 class="fw-800 text-dark mb-2">Mô tả chi tiết</h6>
+                                            <p class="text-muted small lh-lg mb-4">{{ item.obj.description|linebreaksbr }}</p>
+
+                                            {% if item.obj.proof_images %}
+                                            <h6 class="fw-800 text-dark mb-2">Ảnh minh chứng</h6>
+                                            <div class="d-flex gap-3 flex-wrap">
+                                                {% for img in item.obj.proof_images %}
+                                                <a href="{{ img }}" target="_blank" class="d-block overflow-hidden radius-md border shadow-sm hover-up">
+                                                    <img src="{{ img }}" style="height: 100px; width: 140px; object-fit: cover;">
+                                                </a>
+                                                {% endfor %}
+                                            </div>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                    <div class="modal-footer bg-light border-0 py-3 px-4">
+                                        <button type="button" class="btn btn-outline-secondary fw-bold radius-pill px-4" data-bs-dismiss="modal">Đóng chi tiết</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {% empty %}
+                        <tr>
+                            <td colspan="7" class="admin-empty py-5">
+                                <i class="fas fa-folder-open fa-3x text-muted opacity-20 mb-3"></i>
+                                <p class="text-muted">Chưa có đề xuất giải ngân nào.</p>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </form>
+    </div>
+    </div>
+
+    {# =============================================================== #}
+    {# POST PROOF MODALS (OUTSIDE MAIN FORM TO AVOID NESTED FORMS)     #}
+    {# =============================================================== #}
+    {% for item in proposals %}
+        {% if item.obj.v3_status == 'completed_audited' %}
+            <div class="modal fade" id="postProofModal{{ item.obj.id }}" tabindex="-1">
+                <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                    <div class="modal-content border-0 shadow-lg radius-lg overflow-hidden">
+
+                        {% if item.obj.post_proof_ipfs_cid %}
+                        {# ===== CHẾ ĐỘ XEM — đã upload rồi ===== #}
+                        <div class="modal-header bg-success text-white border-0 py-4">
+                            <h5 class="modal-title fw-800"><i class="fas fa-shield-halved me-2"></i> Minh chứng sau giải ngân #{{ item.obj.id }}</h5>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body p-4">
+                            <div class="alert alert-success d-flex align-items-center gap-2 mb-4">
+                                <i class="fas fa-lock fa-lg"></i>
+                                <div>
+                                    <strong>Đã lưu trên IPFS — Bất biến vĩnh viễn</strong><br>
+                                    <small>Dữ liệu này đã được ghi lên mạng IPFS phi tập trung, không ai có thể xóa hoặc thay đổi.</small>
+                                </div>
+                            </div>
+                            <div class="mb-3 p-3 bg-light rounded">
+                                <p class="mb-1 small text-muted fw-bold text-uppercase">IPFS CID</p>
+                                <a href="https://gateway.pinata.cloud/ipfs/{{ item.obj.post_proof_ipfs_cid }}" target="_blank" class="text-break small fw-bold">
+                                    {{ item.obj.post_proof_ipfs_cid }}
+                                </a>
+                            </div>
+                            {% if item.obj.post_proof_general_desc %}
+                            <p class="text-muted lh-base mb-4">{{ item.obj.post_proof_general_desc }}</p>
+                            {% endif %}
+                            {% if item.obj.post_proof_data %}
+                            <div class="row g-3">
+                                {% for proof in item.obj.post_proof_data %}
+                                <div class="col-md-6">
+                                    <div class="card p-2 border shadow-sm h-100">
+                                        <a href="{{ proof.url }}" target="_blank">
+                                            <img src="{{ proof.url }}" class="w-100 mb-2" style="height:160px; object-fit:cover; border-radius:6px;">
+                                        </a>
+                                        {% if proof.desc %}<p class="small text-muted mb-0">{{ proof.desc }}</p>{% endif %}
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div class="modal-footer border-0 py-3 px-4">
+                            <button type="button" class="btn btn-outline-secondary fw-bold radius-pill px-4" data-bs-dismiss="modal">Đóng</button>
+                        </div>
+
+                        {% else %}
+                        {# ===== CHẾ ĐỘ UPLOAD — chưa upload ===== #}
+                        <form action="{% url 'admin_panel:upload_post_disbursement_proof' item.obj.id %}" method="POST" enctype="multipart/form-data" class="post-proof-form">
+                            {% csrf_token %}
+                            <div class="modal-header bg-info text-white border-0 py-4">
+                                <h5 class="modal-title fw-800"><i class="fas fa-cloud-upload-alt me-2"></i> Upload minh chứng #{{ item.obj.id }}</h5>
+                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body p-4 bg-light">
+                                <div class="alert alert-warning d-flex align-items-start gap-2 mb-4">
+                                    <i class="fas fa-triangle-exclamation fa-lg mt-1"></i>
+                                    <div>
+                                        <strong>⚠️ Lưu ý quan trọng — Chỉ được upload 1 lần duy nhất!</strong><br>
+                                        <small>Sau khi upload, hình ảnh và mô tả sẽ được lưu vĩnh viễn lên mạng IPFS (phi tập trung). Không ai — kể cả quản trị viên — có thể xóa hoặc chỉnh sửa dữ liệu này sau khi đã ghi lên blockchain.</small>
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="fw-bold mb-2">Mô tả chung</label>
+                                    <textarea name="general_desc" class="form-control" rows="3" placeholder="Nhập mô tả chung cho đợt giải ngân này..."></textarea>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="fw-bold mb-2">Hình ảnh minh chứng</label>
+                                    <input type="file" id="postProofImages{{ item.obj.id }}" class="form-control" multiple accept="image/*" onchange="previewPostProofImages(this, {{ item.obj.id }})">
+                                    <small class="text-muted d-block mt-1">Chọn nhiều ảnh cùng lúc. Mỗi ảnh có thể điền mô tả riêng bên dưới.</small>
+                                </div>
+                                <div id="postProofPreview{{ item.obj.id }}" class="row g-3 mt-2"></div>
+                            </div>
+                            <div class="modal-footer bg-white border-top py-3 px-4">
+                                <button type="button" class="btn btn-outline-secondary fw-bold radius-pill px-4" data-bs-dismiss="modal">Hủy</button>
+                                <button type="submit" class="btn btn-info text-white fw-bold radius-pill px-4 btn-submit-proof">
+                                    <i class="fas fa-upload me-1"></i> Xác nhận & Upload lên IPFS
+                                </button>
+                            </div>
+                        </form>
+                        {% endif %}
+
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+    {% endfor %}
+
+
+    <style>
+    .fw-800 { font-weight: 800; }
+    .fw-600 { font-weight: 600; }
+    .opacity-20 { opacity: 0.2; }
+    .hover-up { transition: 0.3s; }
+    .hover-up:hover { transform: translateY(-3px); }
+    </style>
+    
+    <script>
+    function previewPostProofImages(input, proposalId) {
+        const container = document.getElementById('postProofPreview' + proposalId);
+        container.innerHTML = '';
+        if (input.files && input.files.length > 0) {
+            Array.from(input.files).forEach((file, index) => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const col = document.createElement('div');
+                    col.className = 'col-md-6';
+                    col.innerHTML = `
+                        <div class="card p-2 border shadow-sm h-100">
+                            <img src="${e.target.result}" style="height:150px; object-fit:cover; border-radius: 4px;" class="mb-2">
+                            <input type="text" name="desc_${index}" class="form-control form-control-sm mt-auto" placeholder="Mô tả ảnh này...">
+                        </div>
+                    `;
+                    container.appendChild(col);
+                }
+                reader.readAsDataURL(file);
+            });
+            input.name = "image_multiple"; 
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        document.querySelectorAll('.post-proof-form').forEach(form => {
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                const btn = this.querySelector('.btn-submit-proof');
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Đang upload...';
+                btn.disabled = true;
+                
+                const formData = new FormData(this);
+                const fileInput = this.querySelector('input[type="file"]');
+                
+                formData.delete('image_multiple');
+                if (fileInput.name) formData.delete(fileInput.name);
+                
+                Array.from(fileInput.files).forEach((file, index) => {
+                    formData.append('image_' + index, file);
+                });
+                
+                fetch(this.action, {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                }).then(res => res.json()).then(data => {
+                    if(data.ok) {
+                        alert(data.message);
+                        window.location.reload();
+                    } else {
+                        alert('Lỗi: ' + data.message);
+                        btn.innerHTML = '<i class="fas fa-upload me-1"></i> Upload lên IPFS';
+                        btn.disabled = false;
+                    }
+                }).catch(err => {
+                    alert('Lỗi kết nối');
+                    btn.innerHTML = '<i class="fas fa-upload me-1"></i> Upload lên IPFS';
+                    btn.disabled = false;
+                });
+            });
+        });
+    });
+    </script>
+    </div>
+
+{% if role != 'supervisor' %}
+{# ============================================================ #}
+{# CREATE MODAL — V3 off-chain: upload IPFS → lưu DB. KHÔNG còn on-chain propose. #}
+{# ============================================================ #}
+<div class="modal fade" id="createModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <form id="disbursementProposalForm" action="{% url 'admin_panel:tao_yeucau_giaingan' %}" method="POST" enctype="multipart/form-data">
+                {% csrf_token %}
+                <input type="hidden" name="campaign_id" value="">
+                <input type="hidden" name="ipfs_cid" value="">
+                <input type="hidden" name="ipfs_gateway_url" value="">
+                <div class="modal-header admin-modal-header">
+                    <h5 class="modal-title"><i class="fas fa-plus"></i> Tạo yêu cầu giải ngân</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="disbursementStatusBox" class="alert alert-info d-none">
+                        <span id="disbursementStatusText"></span>
+                    </div>
+                    <div class="row">
+                        <div class="col-12 mb-3">
+                            <label class="fw-bold mb-2">Chiến dịch *</label>
+                            <div class="campaign-picker" style="max-height: 400px; overflow-y: auto; border: 1px solid var(--primary-200); border-radius: 8px; padding: 8px; background: var(--neutral-100);">
+                                {% for c in campaigns_available %}
+                                <label class="campaign-card d-block mb-2 p-3 bg-white border rounded position-relative"
+                                       style="cursor: pointer; transition: all 0.15s;">
+                                    <input type="radio" name="campaign_selector" value="{{ c.obj.id }}"
+                                           class="campaign-radio position-absolute" style="top:12px; right:12px;"
+                                           data-available="{{ c.available_amount|intcomma }}"
+                                           required>
+                                    <div class="d-flex justify-content-between align-items-start pe-4">
+                                        <div class="fw-bold text-dark">{{ c.obj.title }}</div>
+                                    </div>
+                                    <div class="mt-2 p-2 rounded bg-success bg-opacity-10 border border-success">
+                                        <div class="small text-muted">Số tiền tối đa có thể giải ngân</div>
+                                        <div class="fw-bold text-success fs-5">{{ c.available_amount|intcomma }}đ</div>
+                                    </div>
+                                    <div class="row g-2 mt-1 small">
+                                        <div class="col-6">
+                                            <div class="text-muted">Tổng đã huy động</div>
+                                            <div class="fw-bold text-primary">{{ c.obj.current_amount|intcomma }}đ</div>
+                                        </div>
+                                        <div class="col-6">
+                                            <div class="text-muted">Đã/đang giải ngân (V3)</div>
+                                            <div class="text-warning">−{{ c.in_flight_amount|intcomma }}đ</div>
+                                        </div>
+                                    </div>
+                                </label>
+                                {% empty %}
+                                <div class="text-center text-muted py-4">
+                                    <i class="fas fa-inbox fs-2"></i>
+                                    <div class="mt-2">Không có chiến dịch nào khả dụng</div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            <style>
+                                .campaign-card:hover { background: var(--primary-100) !important; border-color: var(--primary-500) !important; }
+                                .campaign-card.selected { background: var(--primary-100) !important; border-color: var(--primary-700) !important; box-shadow: 0 0 0 2px var(--primary-500); }
+                            </style>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="fw-bold">Số tiền giải ngân (VNĐ) *</label>
+                            <input type="number" name="amount_requested" id="amount_input" class="form-control" required min="1000">
+                            <div class="small text-muted mt-1" id="amount_hint" style="display:none;">
+                                <i class="fas fa-lightbulb text-warning"></i> Tối đa: <strong id="amount_max"></strong>đ
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="fw-bold">Tiêu đề *</label>
+                            <input type="text" name="title" class="form-control" required placeholder="VD: Mua 100 bao gạo">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="fw-bold">Mục đích</label>
+                            <input type="text" name="purpose" class="form-control" placeholder="VD: Hỗ trợ bà con vùng lũ">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="fw-bold">Đơn vị thụ hưởng</label>
+                            <input type="text" name="recipient_name" class="form-control" placeholder="VD: Hội Chữ thập đỏ">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="fw-bold">Link minh chứng</label>
+                            <input type="url" name="evidence_url" class="form-control" placeholder="https://...">
+                            <div class="small text-muted mt-1">Nếu để trống, hệ thống sẽ dùng link gateway của file IPFS vừa upload.</div>
+                        </div>
+                        <div class="col-12 mb-3">
+                            <label class="fw-bold">Mô tả chi tiết *</label>
+                            <textarea name="description" class="form-control" rows="3" required placeholder="Mô tả kế hoạch chi tiêu, danh sách vật tư..."></textarea>
+                        </div>
+                        <div class="col-12 mb-3">
+                            <label class="fw-bold">Hóa đơn / chứng từ để ghi IPFS *</label>
+                            <input type="file" name="invoice_file" class="form-control" accept=".pdf,image/*" required>
+                            <div class="small text-muted mt-1">File này sẽ được upload lên Pinata để lấy IPFS CID. CID sau đó được hash vào typed-data EIP-712 ở bước ký duyệt.</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">Đóng</button>
+                    <button type="submit" class="btn btn-primary" {% if not campaigns_available %}disabled title="Không có chiến dịch khả dụng"{% endif %}>
+                        <i class="fas fa-paper-plane"></i> Gửi yêu cầu
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<script>
+(function() {
+    const modal = document.getElementById('createModal');
+    const amountHint = document.getElementById('amount_hint');
+    const amountMax = document.getElementById('amount_max');
+    const amountInput = document.getElementById('amount_input');
+    const proposalForm = document.getElementById('disbursementProposalForm');
+    if (!modal) return;
+
+    const radios = modal.querySelectorAll('.campaign-radio');
+    radios.forEach(function(r) {
+        r.addEventListener('change', function() {
+            modal.querySelectorAll('.campaign-card').forEach(function(card) {
+                card.classList.remove('selected');
+            });
+            r.closest('.campaign-card').classList.add('selected');
+            // 🐛 BUG FIX: sync hidden campaign_id với radio value — backend
+            // chỉ đọc `campaign_id`, nếu không set sẽ nhận ''  → Django
+            // raise "Field 'id' expected a number but got ''."
+            if (proposalForm) {
+                const hidden = proposalForm.querySelector('input[name="campaign_id"]');
+                if (hidden) hidden.value = r.value;
+            }
+            // V3: data-available = available_amount (current_amount − in-flight V3 proposals).
+            const available = r.dataset.available || '0';
+            if (amountMax) amountMax.textContent = available;
+            if (amountHint) amountHint.style.display = 'block';
+            if (amountInput) {
+                amountInput.max = available.replace(/,/g, '');
+            }
+        });
+    });
+
+    modal.addEventListener('hidden.bs.modal', function() {
+        radios.forEach(function(r) { r.checked = false; });
+        modal.querySelectorAll('.campaign-card').forEach(function(card) {
+            card.classList.remove('selected');
+        });
+        if (amountHint) amountHint.style.display = 'none';
+        if (amountInput) {
+            amountInput.value = '';
+            amountInput.removeAttribute('max');
+        }
+        if (proposalForm) {
+            proposalForm.reset();
+            proposalForm.querySelector('input[name="campaign_id"]').value = '';
+            proposalForm.querySelector('input[name="ipfs_cid"]').value = '';
+            proposalForm.querySelector('input[name="ipfs_gateway_url"]').value = '';
+        }
+        const statusBox = document.getElementById('disbursementStatusBox');
+        const statusText = document.getElementById('disbursementStatusText');
+        if (statusBox) { statusBox.className = 'alert alert-info d-none'; }
+        if (statusText) { statusText.textContent = ''; }
+    });
+})();
+
+document.getElementById('select-all-proposals')?.addEventListener('change', function() {
+    document.querySelectorAll('.row-checkbox-proposal').forEach(cb => {
+        cb.checked = this.checked;
+    });
+});
+</script>
+
+{# ============================================================ #}
+{# V3 config + JS — EIP-712 signing, multisig relay, PayOS payout. #}
+{# ============================================================ #}
+{{ disbursement_web3_config|json_script:"disbursement-proposal-config" }}
+<script>
+// QUAN TRỌNG: auto full-page reload đã bị TẮT.
+// Lý do: timer reload (5s) reload cả trang giữa lúc admin bấm "Ký duyệt" →
+// giết popup MetaMask trước khi nó kịp hiện (eth_signTypedData_v4 không bao giờ
+// chạy) → triệu chứng "bấm ký nhưng không nhảy MetaMask, chỉ thấy reload loop".
+// Nếu cần cập nhật trạng thái burn/payout, admin tự refresh thủ công (F5).
+window.V3_DISBURSEMENT_AUTO_REFRESH = {
+    enabled: false,
+    intervalMs: 5000
+};
+(() => {
+    const node = document.getElementById('disbursement-proposal-config');
+    if (!node) return;
+    const payload = JSON.parse(node.textContent);
+    payload.ipfsUploadUrl = "{% url 'admin_panel:ipfs_upload_view' %}";
+    payload.currentApproverRole = "{{ approver_context.approver_role|default:''|escapejs }}";
+    payload.approverWallets = {
+        admin: "{{ approver_context.admin_wallet|default:''|escapejs }}",
+        supervisor: "{{ approver_context.supervisor_wallet|default:''|escapejs }}"
+    };
+    node.textContent = JSON.stringify(payload);
+})();
+</script>
+{# V3: disbursement-proposal.js chỉ upload IPFS rồi submit form native — KHÔNG còn gọi on-chain. #}
+<script src="{% static 'admin_panel/js/disbursement-proposal.js' %}"></script>
+{# V3 EIP-712 signing — expose window.V3Disbursement.{signAs, relayMultisig, triggerPayout, simulateWebhook}. #}
+<script src="{% static 'admin_panel/js/v3-disbursement-sign.js' %}"></script>
+{% endblock %}

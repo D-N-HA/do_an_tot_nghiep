@@ -1,0 +1,766 @@
+{% load static %}
+{% load humanize %}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Quỹ Nhân Ái{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            /* === PRIMARY PALETTE (xoay quanh #1e3a8a) === */
+            --primary-950: #0a1628;   /* text trên nền tối đậm */
+            --primary-900: #0f2044;   /* heading chính, footer bg */
+            --primary-800: #1e3a8a;   /* ★ MÀU CHÍNH — button, icon accent */
+            --primary-700: #2a4fa3;   /* hover state của primary */
+            --primary-600: #3b6ac7;   /* link, border active */
+            --primary-500: #4f84e0;   /* icon fill, highlight */
+            --primary-400: #7aaaf0;   /* placeholder, muted icon */
+            --primary-300: #a8c5f8;   /* border nhẹ, divider có màu */
+            --primary-200: #d0e2fd;   /* border mặc định */
+            --primary-100: #e8f1fe;   /* nền badge, hover bg */
+            --primary-50:  #f3f7ff;   /* nền section xen kẽ */
+
+            /* === ACCENT (CTA nổi bật — quyên góp, tham gia) === */
+            --accent-500: #f97316;    /* button "Quyên góp ngay" */
+            --accent-400: #fb923c;    /* hover accent */
+            --accent-100: #fff7ed;    /* nền badge accent */
+
+            /* === SEMANTIC === */
+            --success-600: #16a34a;
+            --success-100: #f0fdf4;
+            --danger-600:  #dc2626;
+            --danger-100:  #fef2f2;
+            --warning-600: #ca8a04;
+            --warning-100: #fefce8;
+
+            /* === NEUTRAL === */
+            --neutral-900: #111827;   /* body text */
+            --neutral-700: #374151;   /* label, secondary text */
+            --neutral-500: #6b7280;   /* muted/caption */
+            --neutral-300: #d1d5db;   /* border input */
+            --neutral-100: #f9fafb;   /* nền trang thay thế */
+            --white:       #ffffff;   /* nền chính */
+
+            /* === SPACING & SHAPE === */
+            --radius-sm:   6px;
+            --radius-md:   10px;
+            --radius-lg:   16px;
+            --radius-xl:   24px;
+            --radius-full: 9999px;
+
+            /* === SHADOWS === */
+            --shadow-card: 0 1px 4px rgba(30,58,138,0.08), 0 0 0 0.5px rgba(30,58,138,0.10);
+            --shadow-btn:  0 2px 8px rgba(30,58,138,0.25);
+            --shadow-modal:0 8px 32px rgba(15,32,68,0.18);
+            --shadow-lg: 0 8px 32px rgba(15,32,68,0.12);
+
+            /* === TYPOGRAPHY === */
+            --font-sans: 'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif;
+            --lh-body: 1.6;
+            --lh-heading: 1.2;
+        }
+
+        /* --- Sidebar & Overlay --- */
+        .sidebar-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(10, 22, 40, 0.5);
+            backdrop-filter: blur(4px);
+            z-index: 1080;
+            display: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        .sidebar-overlay.active { display: block; opacity: 1; }
+
+        .client-sidebar {
+            position: fixed;
+            top: 0; left: -300px;
+            width: 300px; height: 100%;
+            background: var(--white);
+            z-index: 1090;
+            box-shadow: 10px 0 40px rgba(0,0,0,0.1);
+            transition: left 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+            display: flex;
+            flex-direction: column;
+        }
+        .client-sidebar.active { left: 0; }
+
+        .sidebar-header {
+            padding: 24px;
+            border-bottom: 1px solid var(--primary-200);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .sidebar-logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 700;
+            color: var(--primary-900);
+            font-size: 1.1rem;
+            text-decoration: none;
+        }
+        .btn-close-sidebar {
+            width: 36px; height: 36px;
+            border-radius: 50%;
+            border: none;
+            background: var(--neutral-100);
+            color: var(--neutral-500);
+            display: flex; align-items: center; justify-content: center;
+            transition: 0.2s;
+        }
+        .btn-close-sidebar:hover { background: var(--danger-100); color: var(--danger-600); }
+
+        .sidebar-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px 0;
+        }
+        .sidebar-menu-title {
+            padding: 0 24px 10px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--primary-600);
+        }
+        .sidebar-link {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 24px;
+            color: var(--neutral-700);
+            font-weight: 500;
+            font-size: 14px;
+            transition: 0.2s;
+            text-decoration: none;
+        }
+        .sidebar-link i { width: 20px; text-align: center; color: var(--primary-400); transition: 0.2s; }
+        .sidebar-link:hover {
+            background: var(--primary-50);
+            color: var(--primary-800);
+            text-decoration: none;
+        }
+        .sidebar-link:hover i { color: var(--primary-800); transform: scale(1.1); }
+        .sidebar-link.active {
+            background: var(--primary-100);
+            color: var(--primary-800);
+            font-weight: 600;
+        }
+        .sidebar-link.active i { color: var(--primary-800); }
+
+        .sidebar-footer {
+            padding: 24px;
+            border-top: 1px solid var(--primary-200);
+        }
+
+        /* --- Navbar Sidebar Toggle --- */
+        .btn-sidebar-toggle {
+            width: 38px; height: 38px;
+            border-radius: var(--radius-md);
+            background: var(--primary-50);
+            color: var(--primary-800);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 16px;
+            border: 1px solid var(--primary-100);
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            margin-right: 15px;
+        }
+        .btn-sidebar-toggle:hover { 
+            background: var(--primary-100); 
+            color: var(--primary-900);
+            transform: translateY(-1px);
+            box-shadow: var(--shadow-sm);
+        }
+        .btn-sidebar-toggle:active { transform: scale(0.95); }
+
+        /* --- Global Loading Overlay --- */
+        #global-loader {
+            position: fixed;
+            inset: 0;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            transition: opacity 0.4s ease, visibility 0.4s;
+        }
+        #global-loader.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+        .loader-container {
+            position: relative;
+            width: 80px; /* Nhỏ lại từ 120px */
+            height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .loader-logo {
+            font-size: 2rem; /* Nhỏ lại từ 3rem */
+            color: var(--primary-800);
+            z-index: 2;
+            animation: heartBeat 1.5s ease-in-out infinite;
+        }
+        .loader-ring {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border: 2px solid transparent;
+            border-top-color: var(--primary-800);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        .loader-ring-outer {
+            position: absolute;
+            width: 130%;
+            height: 130%;
+            border: 1.5px solid transparent;
+            border-bottom-color: var(--primary-200);
+            border-radius: 50%;
+            animation: spinReverse 1.5s linear infinite;
+            opacity: 0.5;
+        }
+        .loader-text {
+            margin-top: 25px;
+            font-weight: 700;
+            color: var(--primary-900);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            font-size: 9px;
+            opacity: 0.5;
+        }
+
+        @keyframes heartBeat {
+            0% { transform: scale(1); }
+            14% { transform: scale(1.2); }
+            28% { transform: scale(1); }
+            42% { transform: scale(1.2); }
+            70% { transform: scale(1); }
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes spinReverse { to { transform: rotate(-360deg); } }
+
+        /* --- Base Reset --- */
+        body { 
+            font-family: var(--font-sans); 
+            background-color: var(--white); 
+            color: var(--neutral-700); 
+            line-height: var(--lh-body);
+            font-size: 16px;
+        }
+        h1, h2, h3, h4, h5, h6 { 
+            color: var(--neutral-900); 
+            line-height: var(--lh-heading); 
+            font-weight: 700;
+        }
+        a { color: var(--primary-600); text-decoration: none; transition: 0.2s; }
+        a:hover { color: var(--primary-800); }
+
+        /* --- Global Components --- */
+        .navbar { 
+            background: var(--white); 
+            border-bottom: 1px solid var(--primary-100); 
+            box-shadow: 0 2px 10px rgba(15, 32, 68, 0.05); 
+            padding: 10px 0;
+            z-index: 1050;
+        }
+        .navbar-brand h5 { letter-spacing: -0.5px; font-size: 1rem; }
+        .navbar-nav { gap: 2px; }
+        .nav-link { 
+            font-size: 13.5px;
+            font-weight: 600; 
+            color: var(--neutral-700) !important; 
+            padding: 0.4rem 0.8rem !important;
+            border-radius: var(--radius-md);
+            transition: 0.2s;
+        }
+        .nav-link:hover { color: var(--primary-700) !important; background: var(--primary-50); }
+        .nav-link.active { color: var(--primary-800) !important; background: var(--primary-100); }
+
+        footer { background: var(--primary-950); color: var(--primary-200); }
+        footer h5 { color: var(--white); }
+        footer a { color: var(--primary-300); }
+        footer a:hover { color: var(--white); }
+        .hover-primary:hover { color: var(--primary-400) !important; }
+        .hover-opacity-100:hover { opacity: 1 !important; }
+
+        /* --- Utility Classes --- */
+        .btn-accent {
+            background-color: var(--accent-500);
+            border-color: var(--accent-500);
+            color: var(--white);
+            font-weight: 600;
+            box-shadow: var(--shadow-sm);
+            transition: all 0.3s;
+        }
+        .btn-accent:hover {
+            background-color: var(--accent-600);
+            border-color: var(--accent-600);
+            color: var(--white);
+            box-shadow: var(--shadow-accent);
+            transform: translateY(-1px);
+        }
+        .btn-primary { background-color: var(--primary-800); border-color: var(--primary-800); }
+        .btn-primary:hover { background-color: var(--primary-900); border-color: var(--primary-900); transform: translateY(-1px); }
+
+        .card-charity {
+            border: none;
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-card);
+            transition: transform 0.3s, box-shadow 0.3s;
+            overflow: hidden;
+            background: var(--white);
+        }
+        .card-charity:hover {
+            transform: translateY(-5px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .text-trust { color: var(--primary-800); font-weight: 700; }
+        .text-justify { text-align: justify; }
+        .text-xs { font-size: 0.75rem; }
+        .radius-lg { border-radius: var(--radius-lg) !important; }
+        .shadow-card { box-shadow: var(--shadow-card) !important; }
+
+        /* Status Colors */
+        .bg-success-subtle { background-color: var(--success-100) !important; color: var(--success-600) !important; }
+        .bg-danger-subtle { background-color: var(--danger-100) !important; color: var(--danger-600) !important; }
+        .bg-warning-subtle { background-color: var(--warning-100) !important; color: var(--warning-600) !important; }
+        .border-success { border-color: var(--success-500) !important; }
+        .border-primary { border-color: var(--primary-300) !important; }
+
+        /* Form Controls */
+        .form-control:focus, .form-select:focus {
+            border-color: var(--primary-400);
+            box-shadow: 0 0 0 3px var(--primary-100);
+        }
+
+        /* --- Toast Notification System --- */
+        .toast-container {
+            position: fixed;
+            top: 90px;
+            right: 24px;
+            z-index: 1100;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            max-width: 400px;
+            width: calc(100% - 48px);
+        }
+        .toast-notification {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 16px 20px;
+            border-radius: var(--radius-md);
+            background: var(--white);
+            box-shadow: var(--shadow-lg);
+            border-left: 4px solid var(--neutral-500);
+            transform: translateX(120%);
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        .toast-notification.show { transform: translateX(0); opacity: 1; }
+        .toast-notification.hide { transform: translateX(120%); opacity: 0; }
+        .toast-icon { font-size: 20px; min-width: 24px; text-align: center; }
+        .toast-body { flex: 1; font-size: 14px; font-weight: 500; color: var(--neutral-900); }
+        .toast-close { background: none; border: none; color: var(--neutral-500); font-size: 18px; cursor: pointer; padding: 0; }
+        .toast-progress {
+            position: absolute; bottom: 0; left: 0; right: 0; height: 3px;
+            background: currentColor; opacity: 0.2; transform-origin: left;
+            animation: toastProgress 5s linear forwards;
+        }
+        @keyframes toastProgress { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+        .toast-success { border-left-color: var(--success-600); color: var(--success-600); }
+        .toast-error { border-left-color: var(--danger-600); color: var(--danger-600); }
+        .toast-warning { border-left-color: var(--warning-600); color: var(--warning-600); }
+        .toast-info { border-left-color: var(--primary-600); color: var(--primary-600); }
+
+        /* Responsive Fixes */
+        @media (max-width: 991.98px) {
+            .navbar-collapse {
+                background: var(--white);
+                padding: 1rem;
+                border-radius: var(--radius-lg);
+                margin-top: 1rem;
+                box-shadow: var(--shadow-md);
+            }
+            .nav-link { padding: 0.75rem 1rem !important; }
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- --- Global Loading Overlay --- -->
+    <div id="global-loader">
+        <div class="loader-container">
+            <div class="loader-ring-outer"></div>
+            <div class="loader-ring"></div>
+            <i class="fas fa-heart-circle-bolt loader-logo"></i>
+        </div>
+        <p class="loader-text">Đang tải dữ liệu...</p>
+    </div>
+
+    <nav class="navbar navbar-expand-lg sticky-top">
+        <div class="container">
+            <button class="btn-sidebar-toggle" id="sidebarToggle" title="Menu nhanh">
+                <i class="fas fa-bars"></i>
+            </button>
+            <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'client:trangchu' %}">
+                <i class="fas fa-heart-circle-bolt fa-2x text-primary"></i>
+                <h5 class="m-0 fw-bold text-primary">QUỸ NHÂN ÁI</h5>
+            </a>
+            <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <i class="fas fa-bars-staggered"></i>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav mx-auto">
+                    <li class="nav-item"><a class="nav-link {% if request.path == '/' %}active{% endif %}" href="{% url 'client:trangchu' %}">Trang chủ</a></li>
+                    <li class="nav-item"><a class="nav-link {% if '/gioithieu/' in request.path %}active{% endif %}" href="{% url 'client:gioithieu' %}">Giới thiệu</a></li>
+                    <li class="nav-item"><a class="nav-link {% if '/saoke/' in request.path %}active{% endif %}" href="{% url 'client:saoke' %}">Sao kê minh bạch</a></li>
+                    <li class="nav-item"><a class="nav-link {% if '/biendong-sodu/' in request.path %}active{% endif %}" href="{% url 'client:biendong_sodu' %}">Biến động số dư</a></li>
+                    <li class="nav-item"><a class="nav-link {% if '/to-chuc' in request.path %}active{% endif %}" href="{% url 'client:tochuc_list' %}">Tổ chức từ thiện</a></li>
+                </ul>
+                <div class="d-flex align-items-center gap-3">
+                    {% if user.is_authenticated %}
+                        <div class="d-flex align-items-center gap-2 flex-wrap justify-content-end">
+                            {% with raw_name=user.profile.display_name|default:user.get_full_name|default:user.first_name %}
+                            <a href="{% url 'client:profile' %}" class="d-flex align-items-center gap-2 text-decoration-none hover-primary transition-all p-1 rounded-pill pe-3 bg-light border border-primary-100 shadow-sm" style="color: inherit;">
+                                {% if raw_name and raw_name|slice:":5" != "web3_" %}
+                                    {% with display_name=raw_name %}
+                                        {% if user.profile.avatar_url %}
+                                            <img src="{{ user.profile.avatar_url }}" class="rounded-circle border border-white" width="30" height="30" style="object-fit: cover;">
+                                        {% else %}
+                                            <img src="https://ui-avatars.com/api/?background=e8f1fe&color=1e3a8a&name={{ display_name|urlencode }}" class="rounded-circle border border-white" width="30" height="30" style="object-fit: cover;">
+                                        {% endif %}
+                                        <div class="d-flex flex-column leading-tight">
+                                            <span class="small fw-bold text-neutral-900" style="font-size: 11px;">{{ display_name }}</span>
+                                            <span class="text-primary fw-black" id="walletAddressBadge" style="font-size: 10px;" data-wallet-address="{{ web3auth_public_config.walletAddress }}">
+                                                {% if user.email %}{{ user.email }}{% elif web3auth_public_config.walletAddress %}{{ web3auth_public_config.walletAddress|slice:":6" }}...{{ web3auth_public_config.walletAddress|slice:"-4:" }}{% else %}Chưa có ví{% endif %}
+                                            </span>
+                                        </div>
+                                    {% endwith %}
+                                {% else %}
+                                    {% with display_name=user.email|default:user.username %}
+                                        {% if user.profile.avatar_url %}
+                                            <img src="{{ user.profile.avatar_url }}" class="rounded-circle border border-white" width="30" height="30" style="object-fit: cover;">
+                                        {% else %}
+                                            <img src="https://ui-avatars.com/api/?background=e8f1fe&color=1e3a8a&name={{ display_name|urlencode }}" class="rounded-circle border border-white" width="30" height="30" style="object-fit: cover;">
+                                        {% endif %}
+                                        <div class="d-flex flex-column leading-tight">
+                                            <span class="small fw-bold text-neutral-900" style="font-size: 11px;">{{ display_name }}</span>
+                                            <span class="text-primary fw-black" id="walletAddressBadge" style="font-size: 10px;" data-wallet-address="{{ web3auth_public_config.walletAddress }}">
+                                                {% if web3auth_public_config.walletAddress %}{{ web3auth_public_config.walletAddress|slice:":6" }}...{{ web3auth_public_config.walletAddress|slice:"-4:" }}{% else %}Chưa có ví{% endif %}
+                                            </span>
+                                        </div>
+                                    {% endwith %}
+                                {% endif %}
+                            </a>
+                            {% endwith %}
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-primary rounded-pill px-3"
+                                id="web3authGoogleBtn"
+                                data-web3auth-google
+                            >
+                                <i class="fab fa-google me-1"></i>
+                                {% if web3auth_public_config.walletAddress %}Sync{% else %}Tạo Ví{% endif %}
+                            </button>
+                        </div>
+                        <form action="{% url 'admin_panel:dangxuat' %}" method="post" id="djangoLogoutForm">{% csrf_token %}<button type="button" class="btn btn-sm btn-outline-primary rounded-pill" id="logoutAllBtn">Thoát</button></form>
+                    {% else %}
+                        <a href="{% url 'admin_panel:dangnhap' %}" class="btn btn-sm btn-primary rounded-pill px-3">Đăng nhập</a>
+                        <button
+                            type="button"
+                            class="btn btn-sm btn-outline-primary rounded-pill px-3"
+                            id="google-login-btn"
+                            data-web3auth-google
+                            title="Đăng nhập Google"
+                        >
+                            <i class="fab fa-google me-1"></i> Login
+                        </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Toast Notifications -->
+    <div class="toast-container" id="toastContainer">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="toast-notification toast-{{ message.tags|default:'info' }}">
+                    <div class="toast-icon">
+                        {% if 'success' in message.tags %}
+                            <i class="fas fa-check-circle"></i>
+                        {% elif 'error' in message.tags %}
+                            <i class="fas fa-exclamation-circle"></i>
+                        {% elif 'warning' in message.tags %}
+                            <i class="fas fa-exclamation-triangle"></i>
+                        {% else %}
+                            <i class="fas fa-info-circle"></i>
+                        {% endif %}
+                    </div>
+                    <div class="toast-body">{{ message }}</div>
+                    <button class="toast-close" onclick="dismissToast(this.parentElement)">&times;</button>
+                    <div class="toast-progress"></div>
+                </div>
+            {% endfor %}
+        {% endif %}
+    </div>
+
+    {% block content %}
+    {% endblock %}
+
+    <footer class="pt-5 pb-3 mt-5">
+        <div class="container">
+            <div class="row g-4">
+                <div class="col-md-4">
+                    <h5 class="fw-bold text-white mb-4">Về Quỹ Nhân Ái</h5>
+                    <p class="small opacity-75">Nền tảng gây quỹ từ thiện minh bạch ứng dụng công nghệ Blockchain, giúp kết nối những tấm lòng vàng đến với những hoàn cảnh khó khăn một cách tin cậy nhất.</p>
+                    <div class="d-flex gap-3 mt-3">
+                        <a href="#" class="text-white opacity-50 hover-opacity-100"><i class="fab fa-facebook fa-lg"></i></a>
+                        <a href="#" class="text-white opacity-50 hover-opacity-100"><i class="fab fa-youtube fa-lg"></i></a>
+                        <a href="#" class="text-white opacity-50 hover-opacity-100"><i class="fab fa-tiktok fa-lg"></i></a>
+                    </div>
+                </div>
+                <div class="col-md-2 offset-md-1">
+                    <h5 class="fw-bold text-white mb-4">Liên kết</h5>
+                    <ul class="list-unstyled small opacity-75 d-flex flex-column gap-2">
+                        <li><a href="{% url 'client:trangchu' %}" class="text-white text-decoration-none hover-primary">Trang chủ</a></li>
+                        <li><a href="{% url 'client:gioithieu' %}" class="text-white text-decoration-none hover-primary">Giới thiệu</a></li>
+                        <li><a href="{% url 'client:saoke' %}" class="text-white text-decoration-none hover-primary">Sao kê</a></li>
+                        <li><a href="{% url 'client:ban_do_thien_nguyen' %}" class="text-white text-decoration-none hover-primary">Bản đồ</a></li>
+                        <li><a href="{% url 'client:tochuc_list' %}" class="text-white text-decoration-none hover-primary">Tổ chức</a></li>
+                    </ul>
+                </div>
+                <div class="col-md-4 offset-md-1">
+                    <h5 class="fw-bold text-white mb-4">Liên hệ</h5>
+                    <p class="small opacity-75 mb-2"><i class="fas fa-map-marker-alt me-2 text-primary"></i> Số 1 Đại Cồ Việt, Hai Bà Trưng, Hà Nội</p>
+                    <p class="small opacity-75 mb-2"><i class="fas fa-phone-alt me-2 text-primary"></i> 1900 xxxx</p>
+                    <p class="small opacity-75 mb-2"><i class="fas fa-envelope me-2 text-primary"></i> hotro@quynhanai.vn</p>
+                </div>
+            </div>
+            <hr class="mt-5 opacity-10 border-white">
+            <div class="d-flex justify-content-between align-items-center small opacity-50 flex-wrap gap-2">
+                <p class="m-0">&copy; 2026 Quỹ Nhân Ái. All rights reserved.</p>
+                <p class="m-0">Powered by <i class="fab fa-ethereum me-1"></i> Blockchain Technology</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- 1. Polyfill -->
+    <script>window.global = window;</script>
+    <!-- 2. Web3Auth Core & Provider -->
+    <script src="{% static 'client/js/web3auth-no-modal.js' %}"></script>
+    <script src="{% static 'client/js/web3auth-eth-provider.js' %}"></script>
+    <!-- 3. Auth Adapter -->
+    <script src="{% static 'client/js/auth-adapter.js' %}"></script>
+    {{ web3auth_public_config|json_script:"web3auth-config" }}
+    <!-- 4. Our Bootstrap Logic (MUST BE LAST) -->
+    <script src="{% static 'client/js/web3auth-bootstrap.js' %}?v=2"></script>
+
+    <script>
+    // Toast Notification System
+    function dismissToast(el) {
+        el.classList.remove('show');
+        el.classList.add('hide');
+        setTimeout(function() { el.remove(); }, 400);
+    }
+    document.addEventListener('DOMContentLoaded', function() {
+        var toasts = document.querySelectorAll('.toast-notification');
+        toasts.forEach(function(toast, index) {
+            setTimeout(function() {
+                toast.classList.add('show');
+            }, index * 150);
+            setTimeout(function() {
+                dismissToast(toast);
+            }, 5000 + index * 150);
+        });
+    });
+    </script>
+
+    {% block extra_js %}{% endblock %}
+
+    <!-- --- Custom Sidebar (Drawer) HTML --- -->
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+    <div class="client-sidebar" id="clientSidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-logo">
+                <i class="fas fa-heart-circle-bolt text-primary"></i>
+                <span>MENU NHANH</span>
+            </div>
+            <button class="btn-close-sidebar" id="closeSidebar">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="sidebar-body">
+            <p class="sidebar-menu-title">Điều hướng chính</p>
+            <a href="{% url 'client:trangchu' %}" class="sidebar-link {% if request.path == '/' %}active{% endif %}">
+                <i class="fas fa-home"></i> Trang chủ
+            </a>
+            <a href="{% url 'client:gioithieu' %}" class="sidebar-link {% if '/gioithieu/' in request.path %}active{% endif %}">
+                <i class="fas fa-info-circle"></i> Giới thiệu
+            </a>
+            <a href="{% url 'client:saoke' %}" class="sidebar-link {% if '/saoke/' in request.path %}active{% endif %}">
+                <i class="fas fa-file-invoice-dollar"></i> Sao kê minh bạch
+            </a>
+            <a href="{% url 'client:biendong_sodu' %}" class="sidebar-link {% if '/biendong-sodu/' in request.path %}active{% endif %}">
+                <i class="fas fa-chart-line"></i> Biến động số dư
+            </a>
+            <a href="{% url 'client:ban_do_thien_nguyen' %}" class="sidebar-link {% if '/map/' in request.path %}active{% endif %}">
+                <i class="fas fa-map-location-dot"></i> Bản đồ thiện nguyện
+            </a>
+            <a href="{% url 'client:tochuc_list' %}" class="sidebar-link {% if '/to-chuc' in request.path %}active{% endif %}">
+                <i class="fas fa-building-shield"></i> Tổ chức từ thiện
+            </a>
+
+            {% if user.is_authenticated %}
+            <div class="mt-4">
+                <p class="sidebar-menu-title">Cá nhân</p>
+                <a href="{% url 'client:lichsu_quyen_gop' %}" class="sidebar-link {% if '/lich-su-quyen-gop/' in request.path %}active{% endif %}">
+                    <i class="fas fa-history"></i> Lịch sử của tôi
+                </a>
+                <a href="{% url 'client:profile' %}" class="sidebar-link {% if '/ho-so/' in request.path %}active{% endif %}">
+                    <i class="fas fa-user-gear"></i> Hồ sơ cá nhân
+                </a>
+            </div>
+            {% endif %}
+
+            <div class="mt-4">
+                <p class="sidebar-menu-title">Hệ thống</p>
+                {% if user.is_authenticated %}
+                    {% if user.is_staff or user.is_superuser %}
+                    <a href="/admin/" class="sidebar-link" target="_blank">
+                        <i class="fas fa-user-shield"></i> Trang Quản trị
+                    </a>
+                    {% endif %}
+                    <a href="javascript:void(0)" class="sidebar-link text-danger" onclick="document.getElementById('logoutAllBtn').click()">
+                        <i class="fas fa-right-from-bracket"></i> Đăng xuất
+                    </a>
+                {% else %}
+                    <a href="{% url 'admin_panel:dangnhap' %}" class="sidebar-link">
+                        <i class="fas fa-sign-in-alt"></i> Đăng nhập
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+        <div class="sidebar-footer">
+            <div class="d-flex align-items-center gap-2 small text-muted">
+                <i class="fas fa-shield-halved text-success"></i>
+                <span>Blockchain Secured</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global Loader Handling
+        const loader = document.getElementById('global-loader');
+
+        window.showLoader = function() {
+            if (loader) {
+                loader.style.display = 'flex';
+                // Force reflow
+                loader.offsetHeight;
+                loader.classList.remove('hidden');
+            }
+        };
+
+        window.hideLoader = function() {
+            if (loader) {
+                loader.classList.add('hidden');
+                setTimeout(() => {
+                    loader.style.display = 'none';
+                }, 500); // Khớp với thời gian transition trong CSS
+            }
+        };
+
+        window.addEventListener('load', function() {
+            window.hideLoader();
+        });
+
+        // Hide loader when page is restored from bfcache (browser back/forward)
+        window.addEventListener('pageshow', function(event) {
+            if (event.persisted) {
+                window.hideLoader();
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const sidebar = document.getElementById('clientSidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            const toggleBtn = document.getElementById('sidebarToggle');
+            const closeBtn = document.getElementById('closeSidebar');
+
+            // --- Show loader on internal link clicks ---
+            document.addEventListener('click', function(e) {
+                const link = e.target.closest('a');
+                if (!link) return;
+
+                const href = link.getAttribute('href');
+                const target = link.getAttribute('target');
+
+                // Chỉ hiện loader cho các link nội bộ, không phải anchor (#) và không mở tab mới
+                if (href && 
+                    !href.startsWith('#') && 
+                    !href.startsWith('javascript:') && 
+                    !href.startsWith('mailto:') && 
+                    !href.startsWith('tel:') &&
+                    target !== '_blank' &&
+                    !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+                    
+                    window.showLoader();
+                }
+            });
+
+            // --- Show loader on form submits ---
+            document.addEventListener('submit', function(e) {
+                // Có thể thêm điều kiện bỏ qua các form tìm kiếm hoặc form ajax nếu cần
+                const form = e.target;
+                if (!form.classList.contains('no-loader') && form.getAttribute('target') !== '_blank') {
+                    window.showLoader();
+                }
+            });
+
+            function openSidebar() {
+                sidebar.classList.add('active');
+                overlay.classList.add('active');
+                document.body.style.overflow = 'hidden'; // Chống cuộn trang khi mở menu
+            }
+
+            function closeSidebar() {
+                sidebar.classList.remove('active');
+                overlay.classList.remove('active');
+                document.body.style.overflow = '';
+            }
+
+            if(toggleBtn) toggleBtn.addEventListener('click', openSidebar);
+            if(closeBtn) closeBtn.addEventListener('click', closeSidebar);
+            if(overlay) overlay.addEventListener('click', closeSidebar);
+
+            // Đóng sidebar khi nhấn phím Esc
+            document.addEventListener('keydown', function(e) {
+                if (e.key === "Escape" && sidebar.classList.contains('active')) {
+                    closeSidebar();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
